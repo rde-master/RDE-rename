@@ -25,3 +25,15 @@
 | 28.12.2026 | Die Testliste läuft gegen einen nachgebauten Katalog | Tests brauchen weder Internet noch Schlüssel |
 | 28.12.2026 | TMDB: höchstens 20 Abfragen je Sekunde, sechs Dateien gleichzeitig | Deutlich unter der Grenze von 40 |
 | 28.12.2026 | `scripts/xcodebuild.sh` wertet die Schlussmeldung von xcodebuild aus und wartet danach höchstens etwa zehn Sekunden | xcodebuild (Xcode 27) blieb nach fertigem Build minutenlang hängen; die Ursache ist ungeklärt |
+| 28.12.2026 | Umbenannt wird mit `renamex_np` und der Sperre gegen Überschreiben; kennt eine Freigabe sie nicht, prüft die App das Ziel unmittelbar vorher selbst | `FileManager.moveItem` würde über Laufwerke hinweg kopieren |
+| 28.12.2026 | Staffelordner werden vor den Dateien umbenannt, tiefe vor höheren | Danach stimmen die Pfade im Verlauf auch für einzelne Dateien |
+| 28.12.2026 | Wird ein Ordner umbenannt, wandern die Pfade älterer Vorgänge im Verlauf mit | Sonst ließe sich ein früherer Durchgang nicht mehr rückgängig machen |
+| 28.12.2026 | Die Vorschau sperrt auch Ketten und Tausch von Namen innerhalb der Liste | Nie überschreiben geht vor; nach dem ersten Durchgang ist der Name oft frei |
+| 28.12.2026 | Die Umbenennung eines Staffelordners ist vorausgewählt, sobald darin eine sichere oder schon korrekte Folge liegt; abgewählt wird der alte Ordner weiterbenutzt | Der Nutzer hat die Option bewusst eingeschaltet und sieht die Zeile vor dem Bestätigen |
+| 28.12.2026 | Auch `S01` gilt als Staffelordner; `Dark - Staffel 2` wird benutzt, aber nicht umbenannt | Als `Season 2` ginge der Serienname verloren |
+| 28.12.2026 | Liegt eine Folge im Ordner der falschen Staffel, kommt sie in den richtigen daneben | Sonst entstünde ein Serienordner im Staffelordner |
+| 28.12.2026 | Gesperrte Zeilen stehen unter dem Filter „Kein Treffer“ | Der Plan sieht fünf Filter vor, und beide sind rot |
+| 28.12.2026 | Als „dieselbe Datei“ gilt gleiche Größe und ein Änderungsdatum mit höchstens zwei Sekunden Abweichung | Manche Freigaben runden das Datum |
+| 28.12.2026 | Bleibt in einem angelegten Ordner etwas liegen, auch `.DS_Store` oder `@eaDir`, bleibt der Ordner stehen | Die App löscht nie Dateien |
+| 28.12.2026 | Der Test für den Verbindungsabbruch trennt ein Laufwerksabbild | Kommt dem NAS näher als ein nachgebauter Fehler |
+| 28.12.2026 | Der Verlauf nutzt keine `DisclosureGroup` | Knöpfe in deren Titel sind für VoiceOver und Oberflächentests nicht erreichbar |

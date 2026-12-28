@@ -1,5 +1,6 @@
 import Changelog
 import Foundation
+import Storage
 
 enum AppInfo {
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
@@ -8,6 +9,13 @@ enum AppInfo {
 
     /// Lokale Builds tragen die Version 0.0.0 und suchen nicht nach Updates.
     static let isDevelopmentBuild = version == "0.0.0"
+
+    /// Oberflächentests schreiben nie in den echten Verlauf.
+    static let historyURL: URL = {
+        if isUITest { return FileManager.default.temporaryDirectory.appending(path: "rde-verlauf-\(UUID().uuidString).sqlite") }
+        let folder = (try? Database.applicationSupport()) ?? URL.applicationSupportDirectory
+        return folder.appending(path: "history.sqlite")
+    }()
 
     static var versionText: String { "Version \(version) (Build \(build))" }
 

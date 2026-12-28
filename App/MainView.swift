@@ -12,11 +12,13 @@ struct MainView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if let notice = library.notice { noticeBar(notice) }
             if library.items.isEmpty {
                 emptyView
             } else {
                 filterBar
                 if let problem = library.problem { problemBar(problem) }
+                if let paused = library.paused { pausedBar(paused) }
                 PreviewTable(library: library, filter: filter)
                 Divider()
                 statusBar
@@ -42,9 +44,20 @@ struct MainView: View {
         .toolbar {
             Button("Öffnen", systemImage: "folder") { library.showsImporter = true }
             Button("Liste leeren", systemImage: "xmark.circle") { library.clear() }
-                .disabled(library.items.isEmpty)
+                .disabled(library.items.isEmpty || library.progress != nil)
+            Button("Verlauf", systemImage: "clock.arrow.circlepath") { openWindow(id: WindowID.history) }
         }
-        .task { handleLaunch() }
+        .task {
+            await library.recover()
+            handleLaunch()
+        }
+        .confirmationDialog("Letzten Durchgang rückgängig machen?", isPresented: $library.asksForUndo,
+                            presenting: library.lastUndoable) { run in
+            Button("Rückgängig machen") { library.undo(run: run) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { run in
+            Text("Alte Namen wiederherstellen: \(run.title).")
+        }
         .onChange(of: library.services.revision) { library.retry() }
         .alert("RDE-rename in den Ordner „Programme“ bewegen", isPresented: $showsLocationHint) {
             Button("OK") {}
@@ -61,7 +74,7 @@ struct MainView: View {
             ContentUnavailableView {
                 Label("Filme und Serien hierher ziehen", systemImage: "film.stack")
             } description: {
-                Text("Dateien oder ganze Ordner. Die Vorschau zeigt die neuen Namen, umbenannt wird in dieser Version noch nichts.")
+                Text("Dateien oder ganze Ordner. Umbenannt wird erst, wenn du die Vorschau bestätigst.")
                 if !library.services.hasToken { Text("Für die Suche fehlt noch das kostenlose TMDB-Token.") }
                 if library.unreadableCount > 0 { Text(unreadableText) }
             } actions: {
@@ -80,6 +93,30 @@ struct MainView: View {
         .pickerStyle(.segmented)
         .labelsHidden()
         .padding(8)
+    }
+
+    private func noticeBar(_ notice: MediaLibrary.Notice) -> some View {
+        HStack {
+            Label(notice.text, systemImage: notice.isGood ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                .accessibilityIdentifier("notice")
+            Spacer()
+            Button("Schließen", systemImage: "xmark") { library.dismissNotice() }.labelStyle(.iconOnly).buttonStyle(.borderless)
+        }
+        .padding(8)
+        .background((notice.isGood ? Color.green : .yellow).opacity(0.2))
+    }
+
+    private func pausedBar(_ paused: MediaLibrary.Paused) -> some View {
+        HStack {
+            Label("\(paused.stop.text) \(paused.done) von \(paused.done + paused.steps.count) erledigt.",
+                  systemImage: "pause.circle.fill")
+            Spacer()
+            Button("Beenden") { library.discardPaused() }.help("Der Rest bleibt unverändert.")
+            Button("Fortsetzen") { library.resume() }
+        }
+        .padding(8)
+        .background(.yellow.opacity(0.2))
+        .accessibilityElement(children: .contain)
     }
 
     private func problemBar(_ problem: ProviderError) -> some View {
@@ -101,13 +138,32 @@ struct MainView: View {
             if library.unreadableCount > 0 {
                 Label(unreadableText, systemImage: "exclamationmark.triangle")
             }
-            Text("\(library.items.count(where: \.isSelected)) ausgewählt").foregroundStyle(.secondary)
+            Toggle("Serienordner", isOn: Binding(get: { library.usesSeriesFolders }, set: { library.setSeriesFolders($0) }))
+                .help("Legt Folgen in „Serienname/Season 1“ ab und benennt vorhandene Staffelordner um.")
+                .disabled(library.progress != nil || library.paused != nil)
             Spacer()
-            if library.isWorking { ProgressView().controlSize(.small) }
-            Button("Unsichere auswählen") { library.selectUncertain() }
-                .disabled(!library.items.contains { $0.proposal?.status == .uncertain && !$0.isSelected })
+            if let progress = library.progress {
+                ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1))) {
+                    Text("\(progress.title): \(progress.done) von \(progress.total)").font(.caption)
+                }
+                .frame(width: 220)
+                Button("Anhalten") { library.stop() }
+            } else {
+                if library.isWorking { ProgressView().controlSize(.small) }
+                Button("Unsichere auswählen") { library.selectUncertain() }
+                    .disabled(!library.items.contains { $0.status == .uncertain && $0.isSelectable && !$0.isSelected })
+                Button(renameTitle) { library.rename() }
+                    .keyboardShortcut(.return)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!library.canRename)
+                    .accessibilityIdentifier("renameButton")
+            }
         }
         .padding(8)
+    }
+
+    private var renameTitle: String {
+        MediaLibrary.countText(files: library.selectedFiles.count, folders: library.plan.acceptedFolders.count) + " umbenennen"
     }
 
     private var unreadableText: String {

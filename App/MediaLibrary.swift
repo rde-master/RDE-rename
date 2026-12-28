@@ -15,19 +15,41 @@ struct MediaItem: Identifiable, Sendable {
         case failed(ProviderError)
     }
 
-    let url: URL
+    var url: URL
     let parsed: ParsedName
     var media: MediaDetails?
     var state: State
-    /// Der Nutzer will diese Datei umbenennen.
-    var isSelected = false
+    /// Entscheidung des Nutzers; ohne sie sind nur sichere Zeilen ausgewählt.
+    var choice: Bool?
+    /// Zielpfad, Konflikte und Hinweise, sobald geplant.
+    var plan: RenamePlan.File?
+    /// Warum das letzte Umbenennen scheiterte.
+    var renameProblem: RenameProblem?
 
     var id: URL { url }
     var name: String { url.lastPathComponent }
     var proposal: Proposal? { if case .ready(let proposal) = state { proposal } else { nil } }
-    var isMovie: Bool { if case .movie = parsed { true } else { false } }
-    /// Nur grüne und gelbe Zeilen lassen sich auswählen.
-    var isSelectable: Bool { proposal?.status == .certain || proposal?.status == .uncertain }
+    var conflict: RenamePlan.Conflict? { plan?.conflict }
+
+    /// Berücksichtigt auch den Ordner: Ein richtiger Name am falschen Ort ist noch nicht korrekt.
+    var status: Proposal.Status? {
+        guard let status = proposal?.status else { return nil }
+        return status == .alreadyCorrect && plan?.isUnchanged == false ? .certain : status
+    }
+
+    /// Nur grüne und gelbe Zeilen ohne Konflikt lassen sich auswählen.
+    var isSelectable: Bool { (status == .certain || status == .uncertain) && conflict == nil && plan != nil }
+    var isSelected: Bool { isSelectable && (choice ?? (status == .certain)) }
+
+    var request: RenameRequest? {
+        guard let proposal, let newName = proposal.newName, let chosen = proposal.chosen else { return nil }
+        var episode: RenameRequest.Episode?
+        if case .episode(let name) = parsed {
+            episode = .init(seriesTitles: [chosen.displayTitle, chosen.originalTitle] + chosen.alternativeTitles,
+                            year: chosen.year, season: name.season)
+        }
+        return RenameRequest(path: url.path, newName: newName, episode: episode, isCertain: proposal.status != .uncertain)
+    }
     var file: Resolver.File { Resolver.File(name: name, parsed: parsed, media: media) }
 }
 
@@ -39,11 +61,48 @@ final class MediaLibrary {
     /// Letztes Problem mit einem Anbieter, für den Hinweis über der Liste.
     private(set) var problem: ProviderError?
     var showsImporter = false
+    var asksForUndo = false
+
+    /// Vorgeschlagene Ordnerumbenennungen als eigene Zeilen.
+    private(set) var plan = RenamePlan()
+    private(set) var usesSeriesFolders = UserDefaults.standard.bool(forKey: "seriesFolders")
+    /// Fortschritt des laufenden Umbenennens oder Rückgängigmachens.
+    private(set) var progress: Progress?
+    /// Unterbrochener Durchgang zum Fortsetzen.
+    private(set) var paused: Paused?
+    private(set) var notice: Notice?
+    private(set) var history: [HistoryRun] = []
+
+    struct Progress {
+        var title: String
+        var done = 0
+        var total: Int
+    }
+
+    struct Paused {
+        var run: Int64?
+        var steps: [RenameStep]
+        var stop: RenameReport.Stop
+        var done: Int
+    }
+
+    struct Notice {
+        var text: String
+        var isGood: Bool
+    }
 
     let services: SearchServices
 
     private var indexByURL: [URL: Int] = [:]
     private var work: Task<Void, Never>?
+    private var planning: Task<Void, Never>?
+    private var renaming: Task<Void, Never>?
+    private var folderChoices: [String: Bool] = [:]
+    /// Die Vorschau entspricht dem letzten Stand der Liste.
+    private(set) var isPlanned = true
+    @ObservationIgnored private var planIsPending = false
+    private let planner = RenamePlanner()
+    private let renamer = Renamer(historyURL: AppInfo.historyURL)
 
     /// Auf dem NAS werden höchstens drei Dateien gleichzeitig gelesen.
     private static let parallelProbes = 3
@@ -56,6 +115,10 @@ final class MediaLibrary {
     // MARK: Aktionen
 
     func add(_ urls: [URL]) {
+        guard progress == nil else { return }
+        notice = nil
+        let planner = planner
+        Task { await planner.forget() }
         enqueue { await self.load(urls) }
     }
 
@@ -70,8 +133,16 @@ final class MediaLibrary {
     }
 
     func clear() {
+        guard progress == nil else { return }
         work?.cancel()
         work = nil
+        planning?.cancel()
+        plan = RenamePlan()
+        folderChoices = [:]
+        isPlanned = true
+        planIsPending = false
+        paused = nil
+        notice = nil
         items = []
         indexByURL = [:]
         unreadableCount = 0
@@ -80,15 +151,26 @@ final class MediaLibrary {
     }
 
     func setSelected(_ isSelected: Bool, for id: MediaItem.ID) {
-        update(id) { if $0.isSelectable { $0.isSelected = isSelected } }
+        update(id) { $0.choice = isSelected }
+    }
+
+    func setSelected(_ isSelected: Bool, folder: RenamePlan.Folder) {
+        folderChoices[folder.path] = isSelected
+        schedulePlan(delay: .zero)
+    }
+
+    func setSeriesFolders(_ isOn: Bool) {
+        usesSeriesFolders = isOn
+        UserDefaults.standard.set(isOn, forKey: "seriesFolders")
+        schedulePlan(delay: .zero)
     }
 
     func selectUncertain() {
-        for index in items.indices where items[index].proposal?.status == .uncertain { items[index].isSelected = true }
+        for index in items.indices where items[index].status == .uncertain { items[index].choice = true }
     }
 
     func choose(_ title: TitleDetails, for id: MediaItem.ID) {
-        guard let resolver = services.resolver, let index = indexByURL[id], let current = items[index].proposal else { return }
+        guard progress == nil, let resolver = services.resolver, let index = indexByURL[id], let current = items[index].proposal else { return }
         let file = items[index].file
         Task {
             do {
@@ -96,12 +178,217 @@ final class MediaLibrary {
                 // Selbst gewählt heißt bestätigt, auch wenn etwa ein Platzhalter gelb bleibt.
                 update(id) {
                     $0.state = .ready(proposal)
-                    $0.isSelected = $0.isSelectable
+                    $0.choice = true
                 }
+                schedulePlan()
             } catch {
                 problem = Self.providerError(error)
             }
         }
+    }
+
+    // MARK: Planen
+
+    var selectedFiles: [MediaItem] { items.filter(\.isSelected) }
+    var canRename: Bool {
+        isPlanned && !isWorking && progress == nil && paused == nil && (!plan.acceptedFolders.isEmpty || items.contains(where: \.isSelected))
+    }
+
+    /// Fasst viele Änderungen kurz hintereinander zu einer Planung zusammen.
+    private func schedulePlan(delay: Duration = .milliseconds(200)) {
+        if planIsPending && delay > .zero { return }
+        planIsPending = true
+        isPlanned = false
+        planning?.cancel()
+        planning = Task {
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            planIsPending = false
+            let requests = items.compactMap(\.request)
+            let result = await planner.plan(requests, seriesFolders: usesSeriesFolders, folderChoices: folderChoices)
+            // Kam inzwischen etwas dazu, folgt gleich die nächste Planung.
+            guard !Task.isCancelled else { return }
+            plan = result
+            isPlanned = true
+            for index in items.indices {
+                items[index].plan = items[index].request.flatMap { result.files[$0.path] }
+            }
+        }
+    }
+
+    // MARK: Umbenennen
+
+    func rename() {
+        guard canRename else { return }
+        run(plan.steps(for: selectedFiles.map(\.url.path)), continuing: nil, alreadyDone: 0)
+    }
+
+    func resume() {
+        guard let paused, progress == nil else { return }
+        run(paused.steps, continuing: paused.run, alreadyDone: paused.done)
+    }
+
+    /// Der Rest bleibt einfach unverändert in der Liste.
+    func discardPaused() {
+        paused = nil
+        refresh()
+    }
+
+    func stop() { renaming?.cancel() }
+
+    func dismissNotice() { notice = nil }
+
+    private func run(_ steps: [RenameStep], continuing run: Int64?, alreadyDone: Int) {
+        notice = nil
+        paused = nil
+        for index in items.indices { items[index].renameProblem = nil }
+        progress = Progress(title: "Wird umbenannt", done: alreadyDone, total: alreadyDone + steps.count)
+        renaming = Task {
+            let report = await renamer.rename(steps, continuing: run) { count in
+                Task { @MainActor in self.progress?.done = alreadyDone + count }
+            }
+            apply(report)
+            let done = alreadyDone + report.renamed.count + report.failed.count
+            if let stop = report.stop {
+                paused = Paused(run: report.run, steps: report.remaining, stop: stop, done: done)
+            } else {
+                notice = Notice(text: Self.summary(report), isGood: report.failed.isEmpty)
+            }
+            progress = nil
+            refresh()
+            await loadHistory()
+        }
+    }
+
+    private func apply(_ report: RenameReport) {
+        // Auch nach „Anhalten“ müssen erledigte Dateien ihren neuen Pfad bekommen.
+        let positions = Dictionary(items.enumerated().map { ($1.url.path, $0) }, uniquingKeysWith: { first, _ in first })
+        func update(_ path: String, _ change: (inout MediaItem) -> Void) {
+            if let index = positions[path] { change(&items[index]) }
+        }
+        let folders = report.renamed.filter { $0.kind == .folder }
+        for step in report.renamed where step.kind == .file {
+            update(step.source) { item in
+                item.url = URL(filePath: step.target)
+                item.choice = nil
+                if var proposal = item.proposal {
+                    proposal.status = .alreadyCorrect
+                    proposal.notes = []
+                    item.state = .ready(proposal)
+                }
+            }
+        }
+        for failure in report.failed where failure.step.kind == .file {
+            update(failure.step.source) { $0.renameProblem = failure.problem }
+        }
+        // Danach, weil die Schritte noch die Pfade vor dem Durchgang nennen.
+        for folder in folders { relocate(from: folder.source, to: folder.target) }
+        rebuildIndex()
+    }
+
+    private func relocate(from: String, to: String) {
+        for index in items.indices where items[index].url.path.hasPrefix(from + "/") {
+            items[index].url = URL(filePath: to + items[index].url.path.dropFirst(from.count))
+        }
+    }
+
+    private func rebuildIndex() {
+        indexByURL = Dictionary(items.enumerated().map { ($1.url, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func refresh() {
+        Task {
+            await planner.forget()
+            schedulePlan(delay: .zero)
+        }
+    }
+
+    private static func summary(_ report: RenameReport) -> String {
+        let files = report.renamed.count { $0.kind == .file }
+        let folders = report.renamed.count { $0.kind == .folder }
+        let done = report.renamed.isEmpty ? "Nichts umbenannt." : "\(countText(files: files, folders: folders)) umbenannt."
+        return report.failed.isEmpty ? done : "\(done) \(report.failed.count) fehlgeschlagen, siehe Liste."
+    }
+
+    nonisolated static func countText(files: Int, folders: Int) -> String {
+        let fileText = files == 1 ? "1 Datei" : "\(files) Dateien"
+        if folders == 0 { return fileText }
+        return files == 0 ? "\(folders) Ordner" : "\(fileText) und \(folders) Ordner"
+    }
+
+    // MARK: Verlauf
+
+    /// Klärt beim Start, was ein Absturz offen gelassen hat.
+    func recover() async {
+        let result = await renamer.recover()
+        if result.open > 0 {
+            notice = Notice(text: "Ein unterbrochener Vorgang ist noch ungeklärt. Verbinde das Laufwerk und starte die App neu.", isGood: false)
+        } else if result.settled > 0 {
+            notice = Notice(text: "Beim letzten Mal wurde das Umbenennen unterbrochen. Der Verlauf ist jetzt wieder auf dem richtigen Stand.", isGood: true)
+        }
+        await loadHistory()
+    }
+
+    func loadHistory() async { history = await renamer.runs() ?? [] }
+
+    var lastUndoable: HistoryRun? { history.first(where: \.canUndo) }
+    var canUndo: Bool { progress == nil && paused == nil && !isWorking }
+
+    func undo(run: HistoryRun) {
+        undo(total: run.entries.count { $0.state == .done && $0.kind != .createFolder }) { renamer, progress in
+            await renamer.undo(run: run.id, progress: progress)
+        }
+    }
+
+    func undo(entry: HistoryEntry) {
+        undo(total: 1) { renamer, _ in await renamer.undo(entry: entry.id) }
+    }
+
+    private func undo(total: Int, _ action: @escaping @Sendable (Renamer, @escaping @Sendable (Int) -> Void) async -> UndoReport) {
+        guard canUndo else { return }
+        notice = nil
+        progress = Progress(title: "Wird rückgängig gemacht", total: total)
+        renaming = Task {
+            let report = await action(renamer) { count in
+                Task { @MainActor in self.progress?.done = count }
+            }
+            notice = Self.notice(for: report)
+            progress = nil
+            reload(report.restored)
+            await loadHistory()
+        }
+    }
+
+    /// Wiederhergestellte Dateien, die in der Liste stehen, werden neu eingelesen.
+    private func reload(_ steps: [RenameStep]) {
+        var restored: [URL] = []
+        for step in steps {
+            if step.kind == .folder {
+                relocate(from: step.source, to: step.target)
+                restored = restored.map {
+                    $0.path.hasPrefix(step.source + "/") ? URL(filePath: step.target + $0.path.dropFirst(step.source.count)) : $0
+                }
+            } else if let index = items.firstIndex(where: { $0.url.path == step.source }) {
+                items.remove(at: index)
+                restored.append(URL(filePath: step.target))
+            }
+        }
+        rebuildIndex()
+        refresh()
+        guard !restored.isEmpty else { return }
+        enqueue { await self.load(restored) }
+    }
+
+    private static func notice(for report: UndoReport) -> Notice {
+        let files = report.restored.count { $0.kind == .file }
+        let folders = report.restored.count { $0.kind == .folder }
+        var text = report.restored.isEmpty ? "Nichts wiederhergestellt." : "\(countText(files: files, folders: folders)) wiederhergestellt."
+        if let stop = report.stop { text += " " + stop.text }
+        for failure in report.failed.prefix(3) {
+            text += " „\((failure.step.source as NSString).lastPathComponent)“: \(failure.problem.text)"
+        }
+        if report.failed.count > 3 { text += " Und \(report.failed.count - 3) weitere." }
+        return Notice(text: text, isGood: report.failed.isEmpty && report.stop == nil)
     }
 
     // MARK: Ablauf
@@ -168,10 +455,8 @@ final class MediaLibrary {
         do {
             let proposal = try await resolver.proposal(for: item.file)
             guard !Task.isCancelled else { return }
-            update(url) {
-                $0.state = .ready(proposal)
-                $0.isSelected = proposal.status == .certain
-            }
+            update(url) { $0.state = .ready(proposal) }
+            schedulePlan()
         } catch is CancellationError {
             return
         } catch {

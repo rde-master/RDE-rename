@@ -1,7 +1,7 @@
 import Foundation
 
 /// Vergleicht Titel ohne Groß-/Kleinschreibung, Satzzeichen, Akzente und Umlautschreibweise.
-enum TitleComparison {
+public enum TitleComparison {
     static func words(_ title: String) -> [String] {
         var text = title.precomposedStringWithCanonicalMapping.lowercased()
         for (from, to) in [("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss"), ("æ", "ae"), ("ø", "oe"), ("&", " und "),
@@ -14,7 +14,7 @@ enum TitleComparison {
     }
 
     /// Leerzeichen zählen nicht: „S.W.A.T.“ gleicht „SWAT“ und „Spider-Man“ gleicht „Spiderman“.
-    static func isEqual(_ first: String, _ second: String) -> Bool {
+    public static func isEqual(_ first: String, _ second: String) -> Bool {
         let key = words(first).joined()
         return !key.isEmpty && key == words(second).joined()
     }
