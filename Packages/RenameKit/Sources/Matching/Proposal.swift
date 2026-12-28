@@ -16,6 +16,8 @@ public struct Proposal: Equatable, Sendable {
         case episodeNotFound
         case noMatch
         case nameNotUnderstood
+        /// Ein Ersatzanbieter sprang ein, weil TMDB nicht antwortete. Der Titel ist womöglich nicht deutsch.
+        case withoutTMDB
     }
 
     public var status: Status
@@ -24,6 +26,8 @@ public struct Proposal: Equatable, Sendable {
     public var chosen: TitleDetails?
     /// Alle Treffer zur Auswahl, einschließlich `chosen`.
     public var choices: [TitleDetails]
+    /// Warum TMDB nicht antwortete, falls ein Ersatzanbieter eingesprungen ist.
+    public var problem: ProviderError?
 
     public init(status: Status, newName: String? = nil, notes: [Note] = [], chosen: TitleDetails? = nil,
                 choices: [TitleDetails] = []) {
