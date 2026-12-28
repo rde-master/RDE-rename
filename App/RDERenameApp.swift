@@ -9,7 +9,8 @@ enum WindowID {
 
 @main
 struct RDERenameApp: App {
-    @State private var library = MediaLibrary()
+    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
+    @State private var library = MediaLibrary(services: SearchServices())
     @StateObject private var updater = Updater(start: !AppInfo.isUITest && !AppInfo.isDevelopmentBuild)
 
     var body: some Scene {
@@ -37,7 +38,20 @@ struct RDERenameApp: App {
         .commandsRemoved()
 
         Settings {
-            SettingsView(updater: updater)
+            SettingsView(updater: updater, services: library.services)
+        }
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    static var openMainWindow: (() -> Void)?
+
+    /// macOS startet die App manchmal ohne Fenster, etwa beim Öffnen einer Datei oder aus altem Zustand.
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        DispatchQueue.main.async {
+            guard !NSApp.windows.contains(where: { $0.identifier?.rawValue == WindowID.main && $0.isVisible }) else { return }
+            Self.openMainWindow?()
         }
     }
 }
@@ -48,6 +62,8 @@ private struct AppCommands: Commands {
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        // Commands gibt es auch ohne offenes Fenster, deshalb holt sich der Delegate die Aktion hier.
+        let _ = AppDelegate.openMainWindow = { openWindow(id: WindowID.main) }
         CommandGroup(replacing: .newItem) {
             Button("Öffnen …") {
                 openWindow(id: WindowID.main)

@@ -444,10 +444,10 @@ Beide liegen nur auf dem Mac des Nutzers, nicht auf GitHub:
 
 ### Phase 3: TMDB, Zuordnung und Vorschau
 
-- [ ] Einstellungen mit Schlüsselbund und Testknopf
-- [ ] TMDB mit deutschen Titeln, Ersatz durch Originaltitel, Cache
-- [ ] Stufe 1 und 2 der Zuordnung
-- [ ] Zielnamen bilden und Vorschau mit Status
+- [x] Einstellungen mit Schlüsselbund und Testknopf
+- [x] TMDB mit deutschen Titeln, Ersatz durch Originaltitel, Cache
+- [x] Stufe 1 und 2 der Zuordnung
+- [x] Zielnamen bilden und Vorschau mit Status
 
 **Abnahme:** Mindestens 95 % der eindeutigen Namen aus der Testliste werden richtig zugeordnet. **Kein falscher Treffer ist grün.**
 

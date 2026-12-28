@@ -2,7 +2,7 @@
 
 Native Mac-App, die Film- und Seriendateien anhand kostenloser Online-Datenbanken erkennt und einheitlich umbenennt.
 
-**In Entwicklung.** Die App zeigt bisher nur das Hauptfenster, den Versionsverlauf und kann sich selbst aktualisieren. Der geplante Umfang steht in [Plan.md](Plan.md).
+**In Entwicklung.** Die App liest Dateien und Ordner ein, sucht Filme und Serien bei TMDB und zeigt die neuen Namen in einer Vorschau. Umbenannt wird noch nichts. Der geplante Umfang steht in [Plan.md](Plan.md).
 
 ## Voraussetzungen
 
@@ -15,6 +15,12 @@ Native Mac-App, die Film- und Seriendateien anhand kostenloser Online-Datenbanke
 2. RDE-rename in den Ordner „Programme“ ziehen. Nur dort funktionieren Updates.
 3. Die App starten. macOS blockiert den ersten Start, weil die App nicht bei Apple notarisiert ist.
 4. **Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“** wählen und bestätigen. Das ist nur einmal nötig.
+
+## TMDB-Token
+
+Für die Suche braucht die App ein kostenloses Token: bei [TMDB](https://www.themoviedb.org/settings/api) anmelden, unter **Einstellungen → API** den **API-Lesezugriffstoken** kopieren und in der App unter **RDE-rename → Einstellungen** eintragen. Es wird im macOS-Schlüsselbund gespeichert.
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.
 
 ## Updates
 

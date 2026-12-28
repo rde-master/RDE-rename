@@ -8,10 +8,11 @@ build="${2:?Buildnummer fehlt}"
 
 mkdir -p build
 xcodegen generate --quiet
-xcodebuild -project RDE-rename.xcodeproj -scheme RDE-rename -configuration Release \
+source scripts/xcodebuild.sh
+run_xcodebuild build/xcodebuild.log -project RDE-rename.xcodeproj -scheme RDE-rename -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath build/DerivedData \
   MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build" \
-  build -quiet
+  build
 
 rm -rf build/RDE-rename.app
 ditto build/DerivedData/Build/Products/Release/RDE-rename.app build/RDE-rename.app

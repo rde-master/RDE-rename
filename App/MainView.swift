@@ -1,4 +1,5 @@
 import Changelog
+import Providers
 import SwiftUI
 
 struct MainView: View {
@@ -7,13 +8,16 @@ struct MainView: View {
     @AppStorage("lastSeenVersion") private var lastSeenVersion: String?
     @State private var showsLocationHint = false
     @State private var isDropTarget = false
+    @State private var filter = PreviewFilter.all
 
     var body: some View {
         VStack(spacing: 0) {
             if library.items.isEmpty {
                 emptyView
             } else {
-                table
+                filterBar
+                if let problem = library.problem { problemBar(problem) }
+                PreviewTable(library: library, filter: filter)
                 Divider()
                 statusBar
             }
@@ -41,6 +45,7 @@ struct MainView: View {
                 .disabled(library.items.isEmpty)
         }
         .task { handleLaunch() }
+        .onChange(of: library.services.revision) { library.retry() }
         .alert("RDE-rename in den Ordner „Programme“ bewegen", isPresented: $showsLocationHint) {
             Button("OK") {}
         } message: {
@@ -56,24 +61,37 @@ struct MainView: View {
             ContentUnavailableView {
                 Label("Filme und Serien hierher ziehen", systemImage: "film.stack")
             } description: {
-                Text("Dateien oder ganze Ordner. Umbenannt wird in dieser Version noch nichts.")
+                Text("Dateien oder ganze Ordner. Die Vorschau zeigt die neuen Namen, umbenannt wird in dieser Version noch nichts.")
+                if !library.services.hasToken { Text("Für die Suche fehlt noch das kostenlose TMDB-Token.") }
                 if library.unreadableCount > 0 { Text(unreadableText) }
             } actions: {
                 Button("Öffnen …") { library.showsImporter = true }
+                if !library.services.hasToken { SettingsLink { Text("TMDB-Token eintragen …") } }
             }
         }
     }
 
-    private var table: some View {
-        Table(library.items) {
-            TableColumn("Dateiname") { item in
-                Text(item.name).help(item.url.path)
+    private var filterBar: some View {
+        Picker("Filter", selection: $filter) {
+            ForEach(PreviewFilter.allCases) { filter in
+                Text("\(filter.rawValue) (\(library.items.count(where: filter.includes)))").tag(filter)
             }
-            .width(min: 200, ideal: 380)
-            TableColumn("Typ", value: \.kindText).width(60)
-            TableColumn("Erkannt", value: \.recognizedText).width(min: 150, ideal: 280)
-            TableColumn("Bild und Ton", value: \.analysisText).width(min: 110, ideal: 150)
         }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .padding(8)
+    }
+
+    private func problemBar(_ problem: ProviderError) -> some View {
+        HStack {
+            Label(problem.germanMessage, systemImage: "exclamationmark.triangle.fill")
+            Spacer()
+            SettingsLink { Text("Einstellungen …") }
+            Button("Erneut suchen") { library.retry() }.disabled(library.isWorking)
+        }
+        .padding(8)
+        .background(.yellow.opacity(0.2))
+        .accessibilityElement(children: .contain)
     }
 
     private var statusBar: some View {
@@ -83,8 +101,11 @@ struct MainView: View {
             if library.unreadableCount > 0 {
                 Label(unreadableText, systemImage: "exclamationmark.triangle")
             }
+            Text("\(library.items.count(where: \.isSelected)) ausgewählt").foregroundStyle(.secondary)
             Spacer()
             if library.isWorking { ProgressView().controlSize(.small) }
+            Button("Unsichere auswählen") { library.selectUncertain() }
+                .disabled(!library.items.contains { $0.proposal?.status == .uncertain && !$0.isSelected })
         }
         .padding(8)
     }

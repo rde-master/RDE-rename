@@ -11,3 +11,17 @@
 | 28.12.2026 | Kein erzwungener Branch-Schutz auf `main` | `scripts/release.sh` schreibt den Changelog direkt auf `main`; die Regel „nur bei grünen Tests“ gilt als Arbeitsregel |
 | 28.12.2026 | Tests und Releases laufen lokal statt auf GitHub-Runnern | Wunsch des Nutzers: Runner mit Xcode 27 waren überlastet; außerdem blieb `xcodebuild` dort aus ungeklärter Ursache hängen |
 | 28.12.2026 | Eigenes Skript statt `semantic-release` | Lokal genügt eine einfache Versionsregel; spart rund 200 npm-Pakete und eine bestimmte Node-Version |
+| 28.12.2026 | Hauptfenster nimmt nicht an der Fensterwiederherstellung von macOS teil | macOS merkte sich „kein Fenster offen“ und startete die App danach immer ohne Fenster |
+| 28.12.2026 | Fehlt das Hauptfenster nach dem Start, öffnet die App es selbst | Die Ausnahme von der Wiederherstellung allein reichte nicht; der genaue Auslöser im System ist ungeklärt |
+| 28.12.2026 | MediaInfoLib liegt als arm64-Framework unter `Packages/RenameKit/Vendor` | Swift-Pakete dürfen keine Dateien außerhalb ihres Ordners einbinden; Prüfsumme und Hersteller-Signatur prüft `scripts/vendor-mediainfo.sh` |
+| 28.12.2026 | Testvideos sind eingecheckt (wenige KB), erzeugt von `scripts/make-test-videos.sh` | CI braucht dadurch kein ffmpeg |
+| 28.12.2026 | „Punkte am Ende entfernen“ gilt für das Ende des ganzen Namens und für Ordner | `E.T. (1982)` behält seinen Punkt; nur ein Name, der auf Punkt endet, macht auf Freigaben Probleme |
+| 28.12.2026 | Punkte am Anfang eines Namens entfallen | Die Datei wäre sonst unsichtbar |
+| 28.12.2026 | Oberflächentests nur nach Absprache | Sie übernehmen Maus und Tastatur |
+| 28.12.2026 | Fehlt das Jahr im Dateinamen oder heißen mehrere Titel gleich, werden weitere Trefferseiten geladen, solange dort noch gleichnamige stehen (höchstens fünf) | Sonst sähe ein häufiger Name wie „Heat“ eindeutig aus |
+| 28.12.2026 | Ein Jahr ohne Klammern wird auch als Teil des Titels geprüft | `Wonder.Woman.1984.German` ist ein Film von 2020 |
+| 28.12.2026 | Beim Titelvergleich zählen Leerzeichen nicht | „S.W.A.T.“ und „SWAT“, „Spider-Man“ und „Spiderman“ gelten als gleich |
+| 28.12.2026 | Selbst gewählte Treffer gelten als bestätigt und sind ausgewählt | Der Nutzer hat den Titel gesehen und entschieden |
+| 28.12.2026 | Die Testliste läuft gegen einen nachgebauten Katalog | Tests brauchen weder Internet noch Schlüssel |
+| 28.12.2026 | TMDB: höchstens 20 Abfragen je Sekunde, sechs Dateien gleichzeitig | Deutlich unter der Grenze von 40 |
+| 28.12.2026 | `scripts/xcodebuild.sh` wertet die Schlussmeldung von xcodebuild aus und wartet danach höchstens etwa zehn Sekunden | xcodebuild (Xcode 27) blieb nach fertigem Build minutenlang hängen; die Ursache ist ungeklärt |

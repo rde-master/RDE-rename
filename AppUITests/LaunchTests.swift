@@ -20,16 +20,19 @@ final class LaunchTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appending(path: "rde-ui-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        for name in ["Dune (2021).mkv", "Dark - S01E01.mkv", "Notiz.txt"] {
+        for name in ["dune.2021.german.mkv", "Dark S01E01.mkv", "Oldboy.mkv", "Dark - S01E02 - Lügen.mkv", "Unbekannt.mkv", "Notiz.txt"] {
             try Data("x".utf8).write(to: folder.appending(path: name))
         }
         let app = XCUIApplication()
-        app.launchArguments = ["-UITest", "YES", "-UITestOpen", folder.path]
+        app.launchArguments = ["-UITest", "YES", "-UITestDemo", "YES", "-UITestOpen", folder.path]
         app.launch()
         let count = app.staticTexts["fileCount"]
         XCTAssertTrue(count.waitForExistence(timeout: 20))
-        XCTAssertEqual(count.value as? String, "2 Dateien")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value == %@", "Dark – S01E01")).firstMatch.exists)
+        XCTAssertEqual(count.value as? String, "5 Dateien")
+        for text in ["Dark - S01E01 - Geheimnisse.mkv", "Schon korrekt", "Unsicher", "Kein Treffer"] {
+            let match = app.staticTexts.matching(NSPredicate(format: "value == %@", text)).firstMatch
+            XCTAssertTrue(match.waitForExistence(timeout: 10), text)
+        }
         let screenshot = XCTAttachment(screenshot: app.windows["RDE-rename"].screenshot())
         screenshot.name = "Hauptfenster"
         screenshot.lifetime = .keepAlways
