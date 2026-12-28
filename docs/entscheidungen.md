@@ -49,3 +49,4 @@
 | 28.12.2026 | `scripts/bilder.sh` nimmt die Bilder der README im Oberflächentest mit Beispieldaten auf | So bleiben sie aktuell und zeigen keine Dateien des Nutzers |
 | 28.12.2026 | Das App-Symbol liegt als `App/AppIcon.icon` (Icon Composer) aus Vektorebenen vor | macOS leitet daraus Hell, Dunkel und Getönt selbst ab |
 | 28.12.2026 | Poster lädt die App direkt vom Bilddienst des Anbieters und hält höchstens 400 im Speicher | Sie erscheinen nur bei Dateien mit Treffer; ohne Bild gibt es einen Farbverlauf je Titel |
+| 28.12.2026 | Version 1.0.0 wurde mit `scripts/release.sh --version 1.0.0` gesetzt | Aus den Commits ergibt sich unter 1.0.0 nur eine Nebenversion |
