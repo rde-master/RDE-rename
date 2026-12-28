@@ -50,11 +50,11 @@ struct PreviewTable: View {
             TableColumn("Alter Name") { item in
                 Text(item.name).help(item.url.path)
             }
-            .width(min: 180, ideal: 320)
+            .width(min: 180, ideal: 285)
             TableColumn("Neuer Name") { item in
                 NewNameCell(item: item, library: library)
             }
-            .width(min: 200, ideal: 360)
+            .width(min: 200, ideal: 325)
             TableColumn("Typ", value: \.kindText).width(50)
             TableColumn("Anbieter") { item in
                 Text(item.proposal?.chosen?.provider.rawValue ?? "")
