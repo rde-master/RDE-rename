@@ -436,9 +436,9 @@ Beide liegen nur auf dem Mac des Nutzers, nicht auf GitHub:
 
 ### Phase 2: Dateien einlesen und analysieren
 
-- [ ] Ziehen, Öffnen und Ordner durchsuchen
-- [ ] Parser für Filme und Serien
-- [ ] MediaInfo einbinden, Auflösung und Tonkanäle bestimmen
+- [x] Ziehen, Öffnen und Ordner durchsuchen
+- [x] Parser für Filme und Serien
+- [x] MediaInfo einbinden, Auflösung und Tonkanäle bestimmen
 
 **Abnahme:** Alle Pflicht-Testfälle aus Abschnitt 5 sind grün. Testvideos in MKV und MP4 mit mehreren Tonspuren liefern die richtigen Werte.
 

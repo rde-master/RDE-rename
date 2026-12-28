@@ -29,7 +29,7 @@ final class LaunchTests: XCTestCase {
         let count = app.staticTexts["fileCount"]
         XCTAssertTrue(count.waitForExistence(timeout: 20))
         XCTAssertEqual(count.value as? String, "2 Dateien")
-        XCTAssertTrue(app.staticTexts["Dark – S01E01"].exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value == %@", "Dark – S01E01")).firstMatch.exists)
         let screenshot = XCTAttachment(screenshot: app.windows["RDE-rename"].screenshot())
         screenshot.name = "Hauptfenster"
         screenshot.lifetime = .keepAlways

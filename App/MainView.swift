@@ -19,7 +19,6 @@ struct MainView: View {
             }
         }
         .frame(minWidth: 700, minHeight: 420)
-        .accessibilityIdentifier("mainView")
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
             guard !files.isEmpty else { return false }

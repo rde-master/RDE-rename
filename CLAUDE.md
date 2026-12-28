@@ -36,4 +36,4 @@ Kurze Branches, Pull Request, Squash-Merge nur bei grünen Tests (`scripts/test.
 
 ## Stand
 
-Phase 1: umgesetzt, der Update-Test durch den Nutzer steht aus. Phase 2: umgesetzt, in Prüfung.
+Phase 1: umgesetzt, der Update-Test durch den Nutzer steht aus. Phase 2: abgeschlossen.
