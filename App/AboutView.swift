@@ -17,6 +17,13 @@ struct AboutView: View {
             Text("Benennt Film- und Seriendateien einheitlich um.")
             Button("Versionsverlauf") { openWindow(id: WindowID.changelog) }
             Divider()
+            Link(destination: URL(string: "https://www.themoviedb.org")!) {
+                Image("TMDB").resizable().scaledToFit().frame(height: 14).accessibilityLabel("TMDB")
+            }
+            Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Divider()
             VStack(spacing: 4) {
                 Link("Quelltext auf GitHub (MIT-Lizenz)",
                      destination: URL(string: "https://github.com/rde-master/RDE-rename")!)

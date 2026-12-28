@@ -1,0 +1,34 @@
+#if DEBUG
+import Providers
+
+/// Feste Beispieldaten für Oberflächentests, ohne Internet und Schlüssel.
+struct DemoProvider: MovieProvider, SeriesProvider {
+    private static let movies = [
+        TitleDetails(provider: .tmdb, id: "1", germanTitle: "Dune", originalTitle: "Dune: Part One", year: 2021),
+        TitleDetails(provider: .tmdb, id: "2", germanTitle: "Oldboy", originalTitle: "올드보이", year: 2003),
+        TitleDetails(provider: .tmdb, id: "3", germanTitle: "Oldboy", originalTitle: "Oldboy", year: 2013),
+    ]
+    private static let dark = TitleDetails(provider: .tmdb, id: "4", germanTitle: "Dark", originalTitle: "Dark", year: 2017)
+
+    private func page(_ titles: [TitleDetails], _ query: String) -> SearchPage {
+        SearchPage(results: titles.filter { $0.displayTitle.lowercased().contains(query.lowercased()) }.map {
+            TitleSummary(provider: .tmdb, id: $0.id, title: $0.displayTitle, originalTitle: $0.originalTitle, year: $0.year)
+        }, hasMore: false)
+    }
+
+    func searchMovies(_ query: String, year: Int?, page: Int) async throws -> SearchPage {
+        self.page(Self.movies.filter { year == nil || $0.year == year }, query)
+    }
+
+    func movie(id: String) async throws -> TitleDetails {
+        guard let movie = Self.movies.first(where: { $0.id == id }) else { throw ProviderError.notFound }
+        return movie
+    }
+
+    func searchSeries(_ query: String, page: Int) async throws -> SearchPage { self.page([Self.dark], query) }
+    func series(id: String) async throws -> TitleDetails { Self.dark }
+    func episodes(of series: TitleDetails, season: Int) async throws -> [EpisodeInfo] {
+        [EpisodeInfo(number: 1, title: "Geheimnisse"), EpisodeInfo(number: 2, title: "Lügen")]
+    }
+}
+#endif

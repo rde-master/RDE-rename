@@ -9,7 +9,7 @@ enum WindowID {
 
 @main
 struct RDERenameApp: App {
-    @State private var library = MediaLibrary()
+    @State private var library = MediaLibrary(services: SearchServices())
     @StateObject private var updater = Updater(start: !AppInfo.isUITest && !AppInfo.isDevelopmentBuild)
 
     var body: some Scene {
@@ -37,7 +37,7 @@ struct RDERenameApp: App {
         .commandsRemoved()
 
         Settings {
-            SettingsView(updater: updater)
+            SettingsView(updater: updater, services: library.services)
         }
     }
 }
