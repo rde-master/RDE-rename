@@ -5,6 +5,7 @@ enum WindowID {
     static let main = "main"
     static let about = "about"
     static let changelog = "changelog"
+    static let history = "history"
 }
 
 @main
@@ -27,6 +28,13 @@ struct RDERenameApp: App {
             AboutView()
         }
         .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
+
+        Window("Verlauf", id: WindowID.history) {
+            HistoryView(library: library)
+        }
+        .defaultSize(width: 760, height: 480)
         .restorationBehavior(.disabled)
         .commandsRemoved()
 
@@ -70,6 +78,20 @@ private struct AppCommands: Commands {
                 library.showsImporter = true
             }
             .keyboardShortcut("o")
+        }
+        CommandGroup(replacing: .undoRedo) {
+            Button("Letzten Durchgang rückgängig …") {
+                // In einem Textfeld soll ⌘Z weiter die Eingabe zurücknehmen.
+                if let text = NSApp.keyWindow?.firstResponder as? NSTextView {
+                    text.undoManager?.undo()
+                    return
+                }
+                openWindow(id: WindowID.main)
+                library.asksForUndo = true
+            }
+            .keyboardShortcut("z")
+            .disabled(!library.canUndo || library.lastUndoable == nil)
+            Button("Verlauf") { openWindow(id: WindowID.history) }
         }
         CommandGroup(replacing: .appInfo) {
             Button("Über RDE-rename") { openWindow(id: WindowID.about) }

@@ -453,10 +453,10 @@ Beide liegen nur auf dem Mac des Nutzers, nicht auf GitHub:
 
 ### Phase 4: Umbenennen und Rückgängig
 
-- [ ] Umbenennen mit allen Schutzregeln
-- [ ] Verlauf und Rückgängig
-- [ ] Ordnerstruktur für Serien, vorhandene Staffelordner umbenennen
-- [ ] Verhalten bei Verbindungsabbruch
+- [x] Umbenennen mit allen Schutzregeln
+- [x] Verlauf und Rückgängig
+- [x] Ordnerstruktur für Serien, vorhandene Staffelordner umbenennen
+- [x] Verhalten bei Verbindungsabbruch
 
 **Abnahme:** Umbenennen und Rückgängig stellen den Ausgangszustand exakt wieder her. Namenskonflikte überschreiben nie etwas. Der Nutzer testet mit kopierten Dateien auf dem NAS.
 

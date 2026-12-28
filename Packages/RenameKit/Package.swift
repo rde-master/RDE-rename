@@ -11,7 +11,7 @@ let package = Package(
     targets: [
         .target(name: "Changelog"),
         .target(name: "Parser"),
-        .target(name: "FileOps"),
+        .target(name: "FileOps", dependencies: ["Parser", "Naming", "Storage", "Matching"]),
         .target(name: "Naming"),
         .target(name: "Storage"),
         .target(name: "Providers", dependencies: ["Storage"]),

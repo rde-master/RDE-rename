@@ -1,3 +1,4 @@
+import FileOps
 import Matching
 import SwiftUI
 
@@ -13,12 +14,51 @@ enum PreviewFilter: String, CaseIterable, Identifiable {
     func includes(_ item: MediaItem) -> Bool {
         switch self {
         case .all: true
-        case .certain: item.proposal?.status == .certain
-        case .uncertain: item.proposal?.status == .uncertain
+        case .certain: item.conflict == nil && item.status == .certain
+        case .uncertain: item.conflict == nil && item.status == .uncertain
         case .none:
-            if case .failed = item.state { true } else { item.proposal?.status == Proposal.Status.none }
-        case .correct: item.proposal?.status == .alreadyCorrect
+            // Auch gesperrte Zeilen, denn sie sind ebenso rot.
+            if case .failed = item.state { true } else { item.conflict != nil || item.status == Proposal.Status.none }
+        case .correct: item.status == .alreadyCorrect
         }
+    }
+}
+
+/// Dateien und Staffelordner stehen gemeinsam in der Vorschau.
+private enum PreviewRow: Identifiable {
+    case folder(RenamePlan.Folder, isSelected: Bool)
+    case file(MediaItem)
+
+    var id: String {
+        switch self {
+        case .folder(let folder, _): "Ordner " + folder.path
+        case .file(let item): item.url.path
+        }
+    }
+
+    var oldName: String {
+        switch self {
+        case .folder(let folder, _): (folder.path as NSString).lastPathComponent
+        case .file(let item): item.name
+        }
+    }
+
+    var path: String {
+        switch self {
+        case .folder(let folder, _): folder.path
+        case .file(let item): item.url.path
+        }
+    }
+
+    var kind: String {
+        switch self {
+        case .folder: "Ordner"
+        case .file(let item): item.kindText
+        }
+    }
+
+    var provider: String {
+        if case .file(let item) = self { item.proposal?.chosen?.provider.rawValue ?? "" } else { "" }
     }
 }
 
@@ -26,40 +66,65 @@ struct PreviewTable: View {
     let library: MediaLibrary
     let filter: PreviewFilter
 
+    private var rows: [PreviewRow] {
+        let folders = filter == .all || filter == .certain ? library.plan.folders : []
+        return folders.map { .folder($0, isSelected: library.plan.acceptedFolders.contains($0.path)) }
+            + library.items.filter(filter.includes).map(PreviewRow.file)
+    }
+
     var body: some View {
-        Table(library.items.filter(filter.includes)) {
-            TableColumn("") { item in
-                Toggle("Umbenennen", isOn: Binding(
-                    get: { item.isSelected },
-                    set: { library.setSelected($0, for: item.id) }
-                ))
-                .labelsHidden()
-                .disabled(!item.isSelectable)
-                .accessibilityLabel("\(item.name) umbenennen")
+        Table(rows) {
+            TableColumn("") { row in
+                checkbox(row)
+                    .labelsHidden()
+                    .accessibilityLabel("\(row.oldName) umbenennen")
+                    .disabled(library.progress != nil)
             }
             .width(20)
-            TableColumn("Status") { item in
-                Label {
-                    Text(item.statusText)
-                } icon: {
-                    Image(systemName: item.statusSymbol).foregroundStyle(item.statusColor)
-                }
-                .help(item.noteText ?? item.statusText)
-            }
-            .width(min: 90, ideal: 115)
-            TableColumn("Alter Name") { item in
-                Text(item.name).help(item.url.path)
+            TableColumn("Status") { row in status(row) }
+                .width(min: 90, ideal: 115)
+            TableColumn("Alter Name") { row in
+                Text(row.oldName).help(row.path)
             }
             .width(min: 180, ideal: 285)
-            TableColumn("Neuer Name") { item in
-                NewNameCell(item: item, library: library)
+            TableColumn("Neuer Name") { row in
+                switch row {
+                case .folder(let folder, _): Text((folder.target as NSString).lastPathComponent).help(folder.target)
+                case .file(let item): NewNameCell(item: item, library: library)
+                }
             }
             .width(min: 200, ideal: 325)
-            TableColumn("Typ", value: \.kindText).width(50)
-            TableColumn("Anbieter") { item in
-                Text(item.proposal?.chosen?.provider.rawValue ?? "")
+            TableColumn("Typ", value: \.kind).width(50)
+            TableColumn("Anbieter", value: \.provider).width(60)
+        }
+    }
+
+    @ViewBuilder private func checkbox(_ row: PreviewRow) -> some View {
+        switch row {
+        case .folder(let folder, let isSelected):
+            Toggle("Umbenennen", isOn: Binding(get: { isSelected }, set: { library.setSelected($0, folder: folder) }))
+        case .file(let item):
+            Toggle("Umbenennen", isOn: Binding(get: { item.isSelected }, set: { library.setSelected($0, for: item.id) }))
+                .disabled(!item.isSelectable)
+        }
+    }
+
+    @ViewBuilder private func status(_ row: PreviewRow) -> some View {
+        switch row {
+        case .folder:
+            Label {
+                Text("Staffelordner")
+            } icon: {
+                Image(systemName: "folder.fill").foregroundStyle(.blue)
             }
-            .width(60)
+            .help("Der ganze Ordner wird umbenannt, sein Inhalt bleibt darin.")
+        case .file(let item):
+            Label {
+                Text(item.statusText)
+            } icon: {
+                Image(systemName: item.statusSymbol).foregroundStyle(item.statusColor)
+            }
+            .help(item.noteText ?? item.statusText)
         }
     }
 }
@@ -71,11 +136,11 @@ private struct NewNameCell: View {
     var body: some View {
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
-                if let name = item.proposal?.newName {
-                    Text(name).help(name)
+                if let name = item.newNameText {
+                    Text(name).help(item.plan?.target ?? name)
                 }
                 if let note = item.noteText {
-                    Text(note).font(.caption).foregroundStyle(.secondary)
+                    Text(note).font(.caption).foregroundStyle(.secondary).help(note)
                 }
             }
             Spacer(minLength: 0)

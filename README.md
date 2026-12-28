@@ -2,7 +2,7 @@
 
 Native Mac-App, die Film- und Seriendateien anhand kostenloser Online-Datenbanken erkennt und einheitlich umbenennt.
 
-**In Entwicklung.** Die App liest Dateien und Ordner ein, sucht Filme und Serien bei TMDB und zeigt die neuen Namen in einer Vorschau. Umbenannt wird noch nichts. Der geplante Umfang steht in [Plan.md](Plan.md).
+**In Entwicklung.** Die App liest Dateien und Ordner ein, sucht Filme und Serien bei TMDB und zeigt die neuen Namen in einer Vorschau. Nach der Bestätigung benennt sie um; jeder Durchgang lässt sich im Verlauf rückgängig machen. Der geplante Umfang steht in [Plan.md](Plan.md).
 
 ## Voraussetzungen
 
