@@ -18,7 +18,7 @@ struct RDERenameApp: App {
         Window("RDE-rename", id: WindowID.main) {
             MainView(library: library)
         }
-        .defaultSize(width: 1000, height: 620)
+        .defaultSize(width: 1080, height: 700)
         .defaultLaunchBehavior(.presented)
         // Sonst merkt sich macOS „kein Fenster offen“ und startet die App künftig ohne Fenster.
         .restorationBehavior(.disabled)

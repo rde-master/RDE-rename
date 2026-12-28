@@ -5,6 +5,7 @@ import SwiftUI
 struct SetupView: View {
     let services: SearchServices
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private enum Step { case welcome, token, done }
 
@@ -23,6 +24,9 @@ struct SetupView: View {
         }
         .padding(28)
         .frame(width: 500, height: 440)
+        .controlSize(.large)
+        .background { FlowingBackground(strength: 0.22) }
+        .animation(reduceMotion ? nil : .smooth, value: step)
     }
 
     private var welcome: some View {
@@ -34,9 +38,9 @@ struct SetupView: View {
             }
             Spacer()
             HStack {
-                Button("Später") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Später") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.glass)
                 Spacer()
-                Button("Weiter") { step = .token }.keyboardShortcut(.defaultAction)
+                Button("Weiter") { step = .token }.keyboardShortcut(.defaultAction).buttonStyle(.glassProminent)
             }
         }
     }
@@ -65,11 +69,11 @@ struct SetupView: View {
             .fixedSize(horizontal: false, vertical: true)
             Spacer()
             HStack {
-                Button("Später") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Später") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.glass)
                 Spacer()
                 if isChecking { ProgressView().controlSize(.small) }
                 Button("Prüfen und sichern") { Task { await check() } }
-                    .keyboardShortcut(.defaultAction)
+                    .keyboardShortcut(.defaultAction).buttonStyle(.glassProminent)
                     .disabled(trimmed.isEmpty || isChecking)
             }
         }
@@ -83,14 +87,24 @@ struct SetupView: View {
             Spacer()
             HStack {
                 Spacer()
-                Button("Los geht’s") { dismiss() }.keyboardShortcut(.defaultAction)
+                Button("Los geht’s") { dismiss() }.keyboardShortcut(.defaultAction).buttonStyle(.glassProminent)
             }
         }
     }
 
     @ViewBuilder private func page(symbol: String, title: String, @ViewBuilder content: () -> some View) -> some View {
-        Image(systemName: symbol).font(.system(size: 44)).foregroundStyle(.tint).accessibilityHidden(true)
-        Text(title).font(.title.bold()).accessibilityAddTraits(.isHeader)
+        Group {
+            if step == .welcome {
+                Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(width: 84, height: 84)
+            } else {
+                Image(systemName: symbol).font(.system(size: 34, weight: .medium)).foregroundStyle(.white)
+                    .symbolEffect(.bounce, options: .nonRepeating, value: step)
+                    .frame(width: 72, height: 72)
+                    .background(Theme.gradient, in: .rect(cornerRadius: 18))
+            }
+        }
+        .accessibilityHidden(true)
+        Text(title).font(.system(.title, design: .rounded).bold()).accessibilityAddTraits(.isHeader)
         content()
     }
 

@@ -317,7 +317,8 @@ Dark/
 
 ## 10. Oberfläche
 
-- **Hauptfenster:** Tabelle mit Status, altem Namen, neuem Namen, Typ und Anbieter; Ablagefläche, solange die Liste leer ist
+- **Hauptfenster:** Liste mit Poster, Status, altem Namen, neuem Namen, Typ und Anbieter (auf Wunsch des Nutzers seit 0.7.0 statt der Tabelle); darüber Kacheln mit der Anzahl je Status; Ablagefläche, solange die Liste leer ist
+- **Bewegung:** Animationen ruhen, wenn macOS „Bewegung reduzieren“ meldet oder das Fenster im Hintergrund liegt
 - **Filter:** Alle, Sicher, Unsicher, Kein Treffer, Schon korrekt
 - **Status:** immer Farbe **und** Symbol, damit er auch ohne Farbsehen erkennbar ist
 - **Knopf:** „12 Dateien umbenennen“ mit aktueller Anzahl

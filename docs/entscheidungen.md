@@ -47,3 +47,5 @@
 | 28.12.2026 | Beim Einlesen erfährt die Oberfläche höchstens viermal je Sekunde von Änderungen, und alle Zeilen sind gleich hoch | Mit 1000 Dateien baute sich die Tabelle sonst ständig neu auf; das Einlesen dauerte über eine Minute statt 2 bis 4 Sekunden |
 | 28.12.2026 | Der Oberflächentest mit 1000 Dateien scheitert, wenn der Hauptthread länger als 1 Sekunde steht | Gemessen sind rund 0,2 Sekunden; der Abstand verhindert Fehlalarme bei ausgelastetem Mac |
 | 28.12.2026 | `scripts/bilder.sh` nimmt die Bilder der README im Oberflächentest mit Beispieldaten auf | So bleiben sie aktuell und zeigen keine Dateien des Nutzers |
+| 28.12.2026 | Das App-Symbol liegt als `App/AppIcon.icon` (Icon Composer) aus Vektorebenen vor | macOS leitet daraus Hell, Dunkel und Getönt selbst ab |
+| 28.12.2026 | Poster lädt die App direkt vom Bilddienst des Anbieters und hält höchstens 400 im Speicher | Sie erscheinen nur bei Dateien mit Treffer; ohne Bild gibt es einen Farbverlauf je Titel |

@@ -31,6 +31,8 @@ struct HistoryView: View {
                 Label(notice.text, systemImage: notice.isGood ? "checkmark.circle.fill" : "exclamationmark.triangle.fill").padding(8)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background { FlowingBackground(strength: 0.1).ignoresSafeArea() }
         .frame(minWidth: 520, minHeight: 300)
         .task { await library.loadHistory() }
         .confirmationDialog("Diesen Durchgang rückgängig machen?", isPresented: Binding(
@@ -53,10 +55,19 @@ struct HistoryView: View {
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
             .frame(width: 14)
-            Text(run.date, format: .dateTime.day().month().year().hour().minute())
-            Text(run.title).foregroundStyle(.secondary)
+            Image(systemName: run.canUndo ? "checkmark" : "arrow.uturn.backward")
+                .font(.callout.bold())
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(run.canUndo ? AnyShapeStyle(Theme.gradient) : AnyShapeStyle(.gray.gradient), in: .circle)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(run.title).font(.headline)
+                Text(run.date, format: .dateTime.day().month().year().hour().minute()).font(.caption).foregroundStyle(.secondary)
+            }
             Spacer()
             Button("Rückgängig …") { runToUndo = run }
+                .buttonStyle(.glass)
                 .disabled(!run.canUndo || !library.canUndo)
                 .accessibilityLabel("Durchgang vom \(run.date.formatted(date: .long, time: .shortened)) rückgängig machen")
                 .accessibilityIdentifier("undoRun")
