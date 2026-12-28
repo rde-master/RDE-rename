@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 0.4.0 (28.12.2026)
+
+### Neu
+
+- Dateien umbenennen und im Verlauf rückgängig machen
+
 ## 0.3.0 (28.12.2026)
 
 ### Neu
