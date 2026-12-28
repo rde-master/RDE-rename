@@ -14,7 +14,7 @@ Native Mac-App, die Film- und Seriendateien anhand kostenloser Online-Datenbanke
 - **Vorschau zuerst:** Umbenannt wird erst nach deiner Bestätigung. Jeder Durchgang lässt sich im Verlauf rückgängig machen.
 - **Quellen:** TMDB, ersatzweise TVmaze und OMDb
 
-Bis Version 1.0.0 ist die App in Entwicklung. Den Umfang beschreibt [Plan.md](Plan.md).
+Den Umfang beschreibt [Plan.md](Plan.md).
 
 ## Voraussetzungen
 

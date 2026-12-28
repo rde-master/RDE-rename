@@ -30,11 +30,11 @@ Das `.xcodeproj` wird erzeugt und nicht eingecheckt; Änderungen gehören in `pr
 
 Kurze Branches, Pull Request, Squash-Merge nur bei grünen Tests (`scripts/test.sh` lokal und CI auf GitHub). Der PR-Titel wird zur Commit-Nachricht: Conventional Commits mit deutscher, für Nutzer verständlicher Beschreibung.
 
-- `feat` → Nebenversion, `fix` und `perf` → Fehlerversion, `feat!` → bis 1.0.0 nur Nebenversion
+- `feat` → Nebenversion, `fix` und `perf` → Fehlerversion, `feat!` → Hauptversion
 - `docs`, `test`, `ci`, `chore`, `refactor` → kein Release
 
 `CHANGELOG.md` schreibt `scripts/release.sh`, nie von Hand. GitHub baut nichts, dort laufen nur Schlüsselprüfung und Skript-Tests.
 
 ## Stand
 
-Phasen 1 und 2: abgeschlossen. Phasen 3 bis 6: umgesetzt, Abnahme durch den Nutzer offen (echtes TMDB, Kopien auf dem NAS, Plex und Emby). Version 1.0.0 erst danach.
+Alle sechs Phasen sind abgeschlossen, der Nutzer hat am 28.12.2026 den Test mit Kopien auf dem NAS sowie Plex und Emby als bestanden gemeldet. Seit Version 1.0.0 erhöht `feat!` die Hauptversion.

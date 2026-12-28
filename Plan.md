@@ -476,7 +476,7 @@ Beide liegen nur auf dem Mac des Nutzers, nicht auf GitHub:
 - [x] Test mit 1000 Dateien: Oberfläche bleibt bedienbar
 - [x] README mit Installation, Bildern und Hinweis zum ersten Start
 
-**Abnahme:** Der Nutzer hat am NAS getestet. Plex und Emby erkennen umbenannte Filme und Serien richtig. Danach folgt Version 1.0.0.
+**Abnahme:** Der Nutzer hat am NAS getestet. Plex und Emby erkennen umbenannte Filme und Serien richtig. Danach folgt Version 1.0.0. (Vom Nutzer am 28.12.2026 als bestanden gemeldet.)
 
 ---
 
