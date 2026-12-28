@@ -16,7 +16,8 @@ struct MediaItem: Identifiable, Sendable {
     }
 
     var url: URL
-    let parsed: ParsedName
+    /// Aus dem Dateinamen gelesen oder in der manuellen Suche festgelegt.
+    var parsed: ParsedName
     var media: MediaDetails?
     var state: State
     /// Entscheidung des Nutzers; ohne sie sind nur sichere Zeilen ausgewählt.
@@ -30,6 +31,7 @@ struct MediaItem: Identifiable, Sendable {
     var name: String { url.lastPathComponent }
     var proposal: Proposal? { if case .ready(let proposal) = state { proposal } else { nil } }
     var conflict: RenamePlan.Conflict? { plan?.conflict }
+    var episodeName: EpisodeName? { if case .episode(let name) = parsed { name } else { nil } }
 
     /// Berücksichtigt auch den Ordner: Ein richtiger Name am falschen Ort ist noch nicht korrekt.
     var status: Proposal.Status? {
@@ -62,6 +64,10 @@ final class MediaLibrary {
     private(set) var problem: ProviderError?
     var showsImporter = false
     var asksForUndo = false
+    /// Markierte Zeile, für ⌘F.
+    var highlighted: String?
+    /// Datei, für die das Suchfenster offen ist.
+    var manualItem: MediaItem?
 
     /// Vorgeschlagene Ordnerumbenennungen als eigene Zeilen.
     private(set) var plan = RenamePlan()
@@ -102,7 +108,7 @@ final class MediaLibrary {
     private(set) var isPlanned = true
     @ObservationIgnored private var planIsPending = false
     private let planner = RenamePlanner()
-    private let renamer = Renamer(historyURL: AppInfo.historyURL)
+    private let renamer = Renamer(historyURL: AppInfo.dataURL("history.sqlite"))
 
     /// Auf dem NAS werden höchstens drei Dateien gleichzeitig gelesen.
     private static let parallelProbes = 3
@@ -122,11 +128,13 @@ final class MediaLibrary {
         enqueue { await self.load(urls) }
     }
 
-    /// Sucht für alle Zeilen erneut, bei denen ein Anbieter versagt hat.
+    /// Sucht für alle Zeilen erneut, bei denen ein Anbieter versagt hat oder nur ein Ersatz einsprang.
     func retry() {
         enqueue {
             self.problem = nil
-            let failed = self.items.filter { if case .failed = $0.state { true } else { false } }.map(\.url)
+            let failed = self.items.filter {
+                if case .failed = $0.state { true } else { $0.proposal?.problem != nil && $0.choice == nil }
+            }.map(\.url)
             for url in failed { self.update(url) { $0.state = .searching } }
             await self.process(failed)
         }
@@ -143,6 +151,8 @@ final class MediaLibrary {
         planIsPending = false
         paused = nil
         notice = nil
+        highlighted = nil
+        manualItem = nil
         items = []
         indexByURL = [:]
         unreadableCount = 0
@@ -170,8 +180,9 @@ final class MediaLibrary {
     }
 
     func choose(_ title: TitleDetails, for id: MediaItem.ID) {
-        guard progress == nil, let resolver = services.resolver, let index = indexByURL[id], let current = items[index].proposal else { return }
+        guard progress == nil, let index = indexByURL[id], let current = items[index].proposal else { return }
         let file = items[index].file
+        let resolver = services.resolver
         Task {
             do {
                 let proposal = try await resolver.proposal(for: file, choosing: title, from: current.choices)
@@ -185,6 +196,53 @@ final class MediaLibrary {
                 problem = Self.providerError(error)
             }
         }
+    }
+
+    // MARK: Manuelle Suche
+
+    func openManualSearch(for path: String?) {
+        guard progress == nil, let path, let item = items.first(where: { $0.url.path == path }) else { return }
+        manualItem = item
+    }
+
+    /// Alle Dateien mit demselben Seriennamen, einschließlich der übergebenen.
+    func sameSeries(as item: MediaItem) -> [MediaItem] {
+        guard let key = item.episodeName.map(SeriesMemory.key), !key.isEmpty else { return [item] }
+        return items.filter { $0.episodeName.map(SeriesMemory.key) == key }
+    }
+
+    /// Weist einen selbst gewählten Titel zu. Liefert eine Meldung, wenn das scheitert.
+    func assign(_ title: TitleDetails, as target: ParsedName, toWholeSeries: Bool, for id: MediaItem.ID) async -> String? {
+        guard progress == nil, let original = item(id) else { return "Die Datei steht nicht mehr in der Liste." }
+        let others = toWholeSeries ? sameSeries(as: original).filter { $0.id != id } : []
+        var changed = original
+        changed.parsed = target
+        if case .movie = target, changed.media == nil { changed.media = await Self.probe(changed.url) }
+        do {
+            // Nur Titel derselben Art taugen später als Alternative.
+            let choices = (original.episodeName == nil) == (changed.episodeName == nil) ? original.proposal?.choices ?? [] : []
+            let proposal = try await services.resolver.proposal(for: changed.file, choosing: title,
+                                                                from: [title] + choices.filter { $0 != title }.prefix(5))
+            var proposals = [(id, changed, proposal)]
+            for other in others {
+                proposals.append((other.id, other, try await services.resolver.proposal(for: other.file, choosing: title, from: [title])))
+            }
+            for (id, item, proposal) in proposals {
+                update(id) {
+                    $0.parsed = item.parsed
+                    $0.media = item.media
+                    $0.state = .ready(proposal)
+                    $0.choice = true
+                }
+            }
+        } catch {
+            return Self.providerError(error).germanMessage
+        }
+        schedulePlan()
+        if toWholeSeries, let name = original.episodeName, !(await services.remember(title, for: name)) {
+            notice = Notice(text: "Die Zuordnung gilt jetzt, ließ sich aber nicht für später merken.", isGood: false)
+        }
+        return nil
     }
 
     // MARK: Planen
@@ -448,13 +506,10 @@ final class MediaLibrary {
 
     private func search(_ url: URL) async {
         guard let item = item(url) else { return }
-        guard let resolver = services.resolver else {
-            report(.missingKey(.tmdb), for: url)
-            return
-        }
         do {
-            let proposal = try await resolver.proposal(for: item.file)
+            let proposal = try await services.resolver.proposal(for: item.file)
             guard !Task.isCancelled else { return }
+            if let problem = proposal.problem { self.problem = problem }
             update(url) { $0.state = .ready(proposal) }
             schedulePlan()
         } catch is CancellationError {

@@ -5,33 +5,34 @@ struct SettingsView: View {
     @ObservedObject var updater: Updater
     let services: SearchServices
 
-    @State private var token = ""
-    @State private var tokenMessage: Message?
-    @State private var isChecking = false
-    @State private var cacheMessage: Message?
-
-    private struct Message {
-        let text: String
-        let isGood: Bool
-    }
+    @State private var cacheMessage: StatusMessage?
 
     var body: some View {
         Form {
-            Section("TMDB") {
-                SecureField("API-Lesezugriffstoken", text: $token)
-                    .onSubmit(save)
-                HStack {
-                    Button("Sichern", action: save)
-                    Button("Testen") { Task { await check() } }
-                        .disabled(token.isEmpty || isChecking)
-                    if isChecking { ProgressView().controlSize(.small) }
-                    Spacer()
-                    Link("Kostenloses Token holen", destination: URL(string: "https://www.themoviedb.org/settings/api")!)
+            KeySection(
+                key: .tmdb, title: "TMDB", field: "API-Lesezugriffstoken", services: services,
+                link: ("Kostenloses Token holen", "https://www.themoviedb.org/settings/api"),
+                note: "TMDB ist die Hauptquelle für Filme und Serien. Das Token liegt im macOS-Schlüsselbund.")
+            KeySection(
+                key: .omdb, title: "OMDb (freiwillig)", field: "API-Schlüssel", services: services,
+                link: ("Kostenlosen Schlüssel holen", "https://www.omdbapi.com/apikey.aspx"),
+                note: "Springt ein, wenn TMDB nichts Sicheres findet. Für Serien hilft vorher TVmaze, ganz ohne Schlüssel.")
+            Section("Gemerkte Serien") {
+                if services.rememberedSeries.isEmpty {
+                    Text("Noch keine. In der manuellen Suche kannst du eine Zuordnung merken.").foregroundStyle(.secondary)
                 }
-                if let tokenMessage { label(tokenMessage) }
-                Text("TMDB ist die Hauptquelle für Filme und Serien. Das Token liegt im macOS-Schlüsselbund.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                ForEach(services.rememberedSeries) { entry in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(entry.name)
+                            Text("→ \(entry.year.map { "\(entry.title) (\($0))" } ?? entry.title), \(entry.provider.rawValue)")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Vergessen") { Task { await services.forget(entry) } }
+                            .accessibilityLabel("\(entry.name) vergessen")
+                    }
+                }
             }
             Section("Zwischenspeicher") {
                 HStack {
@@ -40,12 +41,12 @@ struct SettingsView: View {
                     Button("Leeren") {
                         Task {
                             let done = await services.clearCache()
-                            cacheMessage = Message(text: done ? "Zwischenspeicher geleert." : "Der Zwischenspeicher ließ sich nicht leeren.",
-                                                   isGood: done)
+                            cacheMessage = StatusMessage(text: done ? "Zwischenspeicher geleert." : "Der Zwischenspeicher ließ sich nicht leeren.",
+                                                         isGood: done)
                         }
                     }
                 }
-                if let cacheMessage { label(cacheMessage) }
+                if let cacheMessage { cacheMessage.label }
             }
             Section("Updates") {
                 Toggle("Automatisch nach Updates suchen", isOn: Binding(
@@ -56,29 +57,65 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520)
-        .fixedSize(horizontal: false, vertical: true)
-        .onAppear { token = KeyStore.read(.tmdb) ?? "" }
-        .onChange(of: token) { tokenMessage = nil }
+        .frame(width: 540, height: 640)
+        .task { await services.loadRemembered() }
     }
+}
 
-    private func label(_ message: Message) -> some View {
-        Label(message.text, systemImage: message.isGood ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-            .foregroundStyle(message.isGood ? .green : .red)
+private struct StatusMessage {
+    let text: String
+    let isGood: Bool
+
+    var label: some View {
+        Label(text, systemImage: isGood ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+            .foregroundStyle(isGood ? .green : .red)
+    }
+}
+
+private struct KeySection: View {
+    let key: KeyStore.Key
+    let title: String
+    let field: String
+    let services: SearchServices
+    let link: (text: String, address: String)
+    let note: String
+
+    @State private var value = ""
+    @State private var message: StatusMessage?
+    @State private var isChecking = false
+
+    var body: some View {
+        Section(title) {
+            SecureField(field, text: $value).onSubmit(save)
+            HStack {
+                Button("Sichern", action: save)
+                Button("Testen") { Task { await check() } }
+                    .disabled(value.isEmpty || isChecking)
+                if isChecking { ProgressView().controlSize(.small) }
+                Spacer()
+                if let url = URL(string: link.address) { Link(link.text, destination: url) }
+            }
+            if let message { message.label }
+            Text(note).font(.caption).foregroundStyle(.secondary)
+        }
+        .onAppear { value = KeyStore.read(key) ?? "" }
+        .onChange(of: value) { message = nil }
     }
 
     private func save() {
-        token = token.trimmingCharacters(in: .whitespacesAndNewlines)
-        let done = services.saveToken(token)
-        tokenMessage = Message(text: done ? "Gesichert." : "Das Token ließ sich nicht im Schlüsselbund sichern.", isGood: done)
+        value = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let done = services.save(value, for: key)
+        let text = done ? "Gesichert." : "Das ließ sich nicht im Schlüsselbund sichern."
+        // Nach `onChange`, das die Meldung bei geändertem Text löscht.
+        Task { message = StatusMessage(text: text, isGood: done) }
     }
 
     private func check() async {
         isChecking = true
         defer { isChecking = false }
-        let checked = token
-        let error = await services.check(checked)
-        guard checked == token else { return }
-        tokenMessage = Message(text: error?.germanMessage ?? "TMDB hat das Token angenommen.", isGood: error == nil)
+        let checked = value
+        let error = await services.check(checked, for: key)
+        guard checked == value else { return }
+        message = StatusMessage(text: error?.germanMessage ?? "Der Schlüssel wurde angenommen.", isGood: error == nil)
     }
 }

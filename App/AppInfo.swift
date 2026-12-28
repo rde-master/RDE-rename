@@ -10,12 +10,12 @@ enum AppInfo {
     /// Lokale Builds tragen die Version 0.0.0 und suchen nicht nach Updates.
     static let isDevelopmentBuild = version == "0.0.0"
 
-    /// Oberflächentests schreiben nie in den echten Verlauf.
-    static let historyURL: URL = {
-        if isUITest { return FileManager.default.temporaryDirectory.appending(path: "rde-verlauf-\(UUID().uuidString).sqlite") }
+    /// Verlauf, Cache und gemerkte Serien. Oberflächentests schreiben nie in die echten Dateien.
+    static func dataURL(_ name: String) -> URL {
+        if isUITest { return FileManager.default.temporaryDirectory.appending(path: "rde-\(UUID().uuidString)-\(name)") }
         let folder = (try? Database.applicationSupport()) ?? URL.applicationSupportDirectory
-        return folder.appending(path: "history.sqlite")
-    }()
+        return folder.appending(path: name)
+    }
 
     static var versionText: String { "Version \(version) (Build \(build))" }
 

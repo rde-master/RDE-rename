@@ -5,6 +5,7 @@ import Security
 enum KeyStore {
     enum Key: String {
         case tmdb = "TMDB-Token"
+        case omdb = "OMDb-Schlüssel"
     }
 
     private static let service = "RDE-rename"

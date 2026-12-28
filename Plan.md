@@ -462,9 +462,9 @@ Beide liegen nur auf dem Mac des Nutzers, nicht auf GitHub:
 
 ### Phase 5: Manuelle Suche und weitere Anbieter
 
-- [ ] Fenster für die manuelle Suche mit Nummer- und Link-Eingabe
-- [ ] TVmaze und OMDb als Ersatz
-- [ ] Serienzuordnungen merken
+- [x] Fenster für die manuelle Suche mit Nummer- und Link-Eingabe
+- [x] TVmaze und OMDb als Ersatz
+- [x] Serienzuordnungen merken
 
 **Abnahme:** Eine Datei ohne automatischen Treffer lässt sich vollständig in der App zuordnen. Fällt TMDB aus, werden Serien weiter über TVmaze gefunden.
 

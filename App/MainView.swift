@@ -51,6 +51,7 @@ struct MainView: View {
             await library.recover()
             handleLaunch()
         }
+        .sheet(item: $library.manualItem) { ManualSearchView(library: library, item: $0) }
         .confirmationDialog("Letzten Durchgang rückgängig machen?", isPresented: $library.asksForUndo,
                             presenting: library.lastUndoable) { run in
             Button("Rückgängig machen") { library.undo(run: run) }
