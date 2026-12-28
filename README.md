@@ -2,7 +2,17 @@
 
 Native Mac-App, die Film- und Seriendateien anhand kostenloser Online-Datenbanken erkennt und einheitlich umbenennt.
 
-**In Entwicklung.** Die App liest Dateien und Ordner ein, sucht Filme und Serien bei TMDB, ersatzweise bei TVmaze und OMDb, und zeigt die neuen Namen in einer Vorschau. Nach der Bestätigung benennt sie um; jeder Durchgang lässt sich im Verlauf rückgängig machen. Der geplante Umfang steht in [Plan.md](Plan.md).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/vorschau-dunkel.png">
+  <img src="docs/bilder/vorschau-hell.png" alt="Hauptfenster mit alten und neuen Namen, jede Zeile mit Status wie „Sicher“ oder „Unsicher“">
+</picture>
+
+- **Filme:** `Dune (2021) [2160p, 6ch].mkv`, mit Auflösung und Tonkanälen aus der Datei
+- **Serien:** `Dark - S01E02 - Lügen.mkv`, auf Wunsch in `Dark/Season 1`
+- **Vorschau zuerst:** Umbenannt wird erst nach deiner Bestätigung. Jeder Durchgang lässt sich im Verlauf rückgängig machen.
+- **Quellen:** TMDB, ersatzweise TVmaze und OMDb
+
+Bis Version 1.0.0 ist die App in Entwicklung. Den Umfang beschreibt [Plan.md](Plan.md).
 
 ## Voraussetzungen
 
@@ -16,11 +26,33 @@ Native Mac-App, die Film- und Seriendateien anhand kostenloser Online-Datenbanke
 3. Die App starten. macOS blockiert den ersten Start, weil die App nicht bei Apple notarisiert ist.
 4. **Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“** wählen und bestätigen. Das ist nur einmal nötig.
 
-## TMDB-Token
+## Erster Start
 
-Für die Suche braucht die App ein kostenloses Token: bei [TMDB](https://www.themoviedb.org/settings/api) anmelden, unter **Einstellungen → API** den **API-Lesezugriffstoken** kopieren und in der App unter **RDE-rename → Einstellungen** eintragen. Es wird im macOS-Schlüsselbund gespeichert.
+Ein kurzer Assistent führt zum kostenlosen Token für TMDB, die Hauptquelle der App:
 
-This product uses the TMDB API but is not endorsed or certified by TMDB.
+1. Bei [TMDB](https://www.themoviedb.org/settings/api) anmelden und unter **Einstellungen → API** den Zugang beantragen.
+2. Den **API-Lesezugriffstoken** kopieren und im Assistenten einsetzen. Er bleibt im macOS-Schlüsselbund.
+
+Der Assistent lässt sich über **Hilfe → Einrichtungsassistent** wieder öffnen. Ein Schlüssel für [OMDb](https://www.omdbapi.com/apikey.aspx) ist freiwillig und gehört in die Einstellungen.
+
+## Bedienung
+
+1. Dateien oder Ordner ins Fenster ziehen.
+2. Vorschau prüfen: Grün ist sicher und schon ausgewählt, Gelb bitte ansehen, Rot hat keinen Treffer.
+3. Passt ein Treffer nicht, über die Lupe selbst suchen, auch per TMDB- oder IMDb-Nummer oder Link.
+4. Umbenennen.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/suche-dunkel.png">
+  <img src="docs/bilder/suche-hell.png" alt="Manuelle Suche mit Trefferliste und Auswahl von Staffel und Folge">
+</picture>
+
+| Kürzel | Aktion |
+| --- | --- |
+| ⌘O | Dateien oder Ordner öffnen |
+| ⌘F | Markierte Zeile manuell suchen |
+| ⌘↩ | Ausgewählte Dateien umbenennen |
+| ⌘Z | Letzten Durchgang rückgängig machen, mit Rückfrage |
 
 ## Updates
 
@@ -29,6 +61,10 @@ Die App sucht höchstens einmal täglich nach Updates. Von Hand geht es über **
 ## Entwicklung
 
 Befehle zum Bauen und Testen stehen in [CLAUDE.md](CLAUDE.md), technische Entscheidungen in [docs/entscheidungen.md](docs/entscheidungen.md).
+
+## Datenquellen
+
+This product uses the TMDB API but is not endorsed or certified by TMDB. Weitere Daten stammen von [TVmaze](https://www.tvmaze.com) (CC BY-SA) und [OMDb](https://www.omdbapi.com) (CC BY-NC 4.0).
 
 ## Lizenz
 

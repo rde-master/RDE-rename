@@ -97,6 +97,7 @@ struct PreviewTable: View {
             TableColumn("Typ", value: \.kind).width(50)
             TableColumn("Anbieter", value: \.provider).width(60)
         }
+        .accessibilityLabel("Vorschau")
         .contextMenu(forSelectionType: String.self) { ids in
             Button("Manuell suchen …") { library.openManualSearch(for: ids.first) }
                 .disabled(library.progress != nil || !library.items.contains { $0.url.path == ids.first })
@@ -121,14 +122,14 @@ struct PreviewTable: View {
             Label {
                 Text("Staffelordner")
             } icon: {
-                Image(systemName: "folder.fill").foregroundStyle(.blue)
+                Image(systemName: "folder.fill").foregroundStyle(.blue).accessibilityHidden(true)
             }
             .help("Der ganze Ordner wird umbenannt, sein Inhalt bleibt darin.")
         case .file(let item):
             Label {
                 Text(item.statusText)
             } icon: {
-                Image(systemName: item.statusSymbol).foregroundStyle(item.statusColor)
+                Image(systemName: item.statusSymbol).foregroundStyle(item.statusColor).accessibilityHidden(true)
             }
             .help(item.noteText ?? item.statusText)
         }
@@ -143,10 +144,10 @@ private struct NewNameCell: View {
         HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 1) {
                 if let name = item.newNameText {
-                    Text(name).help(item.plan?.target ?? name)
+                    Text(name).lineLimit(1).truncationMode(.middle).help(item.plan?.target ?? name)
                 }
                 if let note = item.noteText {
-                    Text(note).font(.caption).foregroundStyle(.secondary).help(note)
+                    Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(note)
                 }
             }
             Spacer(minLength: 0)
@@ -178,5 +179,7 @@ private struct NewNameCell: View {
                 .help("Manuell suchen")
                 .accessibilityLabel("\(item.name) manuell suchen")
         }
+        // Gleich hohe Zeilen: Sonst misst die Tabelle bei jeder Änderung tausend Zeilen nach.
+        .frame(height: 32)
     }
 }
