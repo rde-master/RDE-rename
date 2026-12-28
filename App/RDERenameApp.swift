@@ -2,23 +2,25 @@ import SwiftUI
 import UpdateKit
 
 enum WindowID {
+    static let main = "main"
     static let about = "about"
     static let changelog = "changelog"
 }
 
 @main
 struct RDERenameApp: App {
+    @State private var library = MediaLibrary()
     @StateObject private var updater = Updater(start: !AppInfo.isUITest && !AppInfo.isDevelopmentBuild)
 
     var body: some Scene {
-        Window("RDE-rename", id: "main") {
-            MainView()
+        Window("RDE-rename", id: WindowID.main) {
+            MainView(library: library)
         }
         .defaultSize(width: 1000, height: 620)
         .defaultLaunchBehavior(.presented)
         // Sonst merkt sich macOS „kein Fenster offen“ und startet die App künftig ohne Fenster.
         .restorationBehavior(.disabled)
-        .commands { AppCommands(updater: updater) }
+        .commands { AppCommands(updater: updater, library: library) }
 
         Window("Über RDE-rename", id: WindowID.about) {
             AboutView()
@@ -42,9 +44,17 @@ struct RDERenameApp: App {
 
 private struct AppCommands: Commands {
     @ObservedObject var updater: Updater
+    let library: MediaLibrary
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("Öffnen …") {
+                openWindow(id: WindowID.main)
+                library.showsImporter = true
+            }
+            .keyboardShortcut("o")
+        }
         CommandGroup(replacing: .appInfo) {
             Button("Über RDE-rename") { openWindow(id: WindowID.about) }
             Button("Nach Updates suchen …") { updater.checkForUpdates() }

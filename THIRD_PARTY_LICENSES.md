@@ -141,3 +141,11 @@ IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 
 ```
+
+## MediaInfoLib 26.12
+
+https://mediaarea.net – BSD-2-Clause
+
+This product uses MediaInfo library, Copyright (c) 2002-2025 MediaArea.net SARL.
+
+Vollständiger Text samt Bestandteilen Dritter: [License.html](Packages/RenameKit/Vendor/MediaInfo/License.html)

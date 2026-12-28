@@ -22,6 +22,8 @@ struct AboutView: View {
                      destination: URL(string: "https://github.com/rde-master/RDE-rename")!)
                 Link("Updates mit Sparkle (MIT-Lizenz)",
                      destination: URL(string: "https://sparkle-project.org")!)
+                Link("This product uses MediaInfo library, Copyright (c) 2002-2025 MediaArea.net SARL.",
+                     destination: URL(string: "https://mediaarea.net/en/MediaInfo")!)
             }
             .font(.callout)
         }

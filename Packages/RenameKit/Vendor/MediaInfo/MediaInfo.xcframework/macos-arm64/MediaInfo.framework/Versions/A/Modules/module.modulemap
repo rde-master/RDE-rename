@@ -1,0 +1,4 @@
+framework module MediaInfo {
+    header "MediaInfo.h"
+    export *
+}
