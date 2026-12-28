@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 0.3.0 (28.12.2026)
+
+### Neu
+
+- Vorschau der neuen Namen mit Suche bei TMDB
+
 ## 0.2.0 (28.12.2026)
 
 ### Neu
