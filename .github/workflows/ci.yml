@@ -1,7 +1,7 @@
 name: CI
+# Nur Prüfungen, die ohne Mac auskommen. Logik, App und Oberfläche testet scripts/test.sh lokal.
 on:
   pull_request:
-  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -22,24 +22,3 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test scripts/*.test.mjs
-  # Ein einziger Mac-Job, weil Runner mit Xcode 27 knapp sind.
-  app:
-    name: Logik und App testen
-    runs-on: xcode-27
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - run: swift test --package-path Packages/RenameKit
-      - run: brew install xcodegen
-      - run: mkdir -p build && xcodegen generate
-      - run: >
-          xcodebuild test -project RDE-rename.xcodeproj -scheme RDE-rename
-          -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData
-          -resultBundlePath build/Tests.xcresult
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: Testergebnis
-          path: build/Tests.xcresult

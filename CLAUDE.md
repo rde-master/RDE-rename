@@ -5,13 +5,14 @@ Native Mac-App (Swift 6, SwiftUI, nur Apple-Chip, ab macOS 27), die Film- und Se
 ## Befehle
 
 ```bash
-swift test --package-path Packages/RenameKit      # Logik testen
-node --test scripts/*.test.mjs                    # Release-Skripte testen
-mkdir -p build && xcodegen generate               # Xcode-Projekt erzeugen
-scripts/build.sh 0.0.0 0                          # App nach build/RDE-rename.app bauen
-xcodebuild test -project RDE-rename.xcodeproj -scheme RDE-rename -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData
+scripts/test.sh --ohne-oberflaeche    # Skripte und Logik testen
+scripts/test.sh                       # zusätzlich Oberflächentests, übernimmt kurz Maus und Tastatur
+mkdir -p build && xcodegen generate   # Xcode-Projekt erzeugen
+scripts/build.sh 0.0.0 0              # App nach build/RDE-rename.app bauen
+scripts/release.sh                    # main als neue Version veröffentlichen
 ```
 
+Oberflächentests nur nach Ankündigung starten, der Nutzer arbeitet am selben Mac.
 Zeigt `xcode-select -p` auf die CommandLineTools, vorher `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` setzen.
 Das `.xcodeproj` wird erzeugt und nicht eingecheckt; Änderungen gehören in `project.yml`.
 
@@ -26,12 +27,12 @@ Das `.xcodeproj` wird erzeugt und nicht eingecheckt; Änderungen gehören in `pr
 
 ## Commits
 
-Kurze Branches, Pull Request, Squash-Merge nur bei grünen Tests. Der PR-Titel wird zur Commit-Nachricht: Conventional Commits mit deutscher, für Nutzer verständlicher Beschreibung.
+Kurze Branches, Pull Request, Squash-Merge nur bei grünen Tests (`scripts/test.sh` lokal und CI auf GitHub). Der PR-Titel wird zur Commit-Nachricht: Conventional Commits mit deutscher, für Nutzer verständlicher Beschreibung.
 
 - `feat` → Nebenversion, `fix` und `perf` → Fehlerversion, `feat!` → bis 1.0.0 nur Nebenversion
 - `docs`, `test`, `ci`, `chore`, `refactor` → kein Release
 
-`CHANGELOG.md` wird vom Release-Workflow geschrieben, nie von Hand.
+`CHANGELOG.md` schreibt `scripts/release.sh`, nie von Hand. GitHub baut nichts, dort laufen nur Schlüsselprüfung und Skript-Tests.
 
 ## Stand
 

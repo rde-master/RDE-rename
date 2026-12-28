@@ -85,10 +85,8 @@ RDE-rename/
 ├── LICENSE                 # MIT
 ├── THIRD_PARTY_LICENSES.md
 ├── project.yml             # XcodeGen
-├── .releaserc.json         # Versionierung
 ├── .github/workflows/
-│   ├── ci.yml
-│   └── release.yml
+│   └── ci.yml
 ├── App/                    # SwiftUI: Fenster, Ansichten, Einstellungen
 ├── Packages/RenameKit/
 │   ├── Sources/
@@ -100,7 +98,7 @@ RDE-rename/
 │   │   └── FileOps/        # Umbenennen, Verlauf, Rückgängig
 │   └── Tests/
 ├── Vendor/MediaInfo/
-├── scripts/                # build.sh, package-dmg.sh, make-appcast.sh
+├── scripts/                # test.sh, release.sh und ihre Bausteine
 └── docs/entscheidungen.md
 ```
 
@@ -357,7 +355,7 @@ Beim ersten Start führt ein kurzer Assistent zum TMDB-Token.
 
 - Den ersten Start muss der Nutzer einmal erlauben: Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“. Die README erklärt das.
 - Die App muss vor dem ersten Update im Ordner „Programme“ liegen; startet sie von woanders, weist sie darauf hin.
-- **Signatur:** Zuerst ein selbst erstelltes, kostenloses Zertifikat prüfen. Es gibt der App eine gleichbleibende Identität, damit macOS nach Updates möglichst nicht erneut nach Schlüsselbund und NAS-Zugriff fragt. Klappt das auf dem GitHub-Runner nicht, wird ad hoc signiert und die mögliche erneute Abfrage in der README beschrieben.
+- **Signatur:** Zuerst ein selbst erstelltes, kostenloses Zertifikat prüfen. Es gibt der App eine gleichbleibende Identität, damit macOS nach Updates möglichst nicht erneut nach Schlüsselbund und NAS-Zugriff fragt. Es liegt in einem eigenen Schlüsselbund auf dem Mac des Nutzers.
 - **Der komplette Update-Weg wird schon in Phase 1 mit zwei Testversionen geprüft.** Klappt er nicht, den Nutzer fragen, ob stattdessen ein Hinweis mit Download-Link reicht.
 
 ---
@@ -387,31 +385,41 @@ fix: Doppelfolgen werden jetzt richtig erkannt
 
 Solange die Version unter 1.0.0 liegt, darf eine wichtige Änderung nur die Nebenversion erhöhen.
 
+### Lokal statt auf GitHub-Runnern
+
+Geändert am 28.12.2026 auf Wunsch des Nutzers: Runner mit Xcode 27 sind zu knapp. Tests und Releases laufen deshalb auf dem Mac des Nutzers, GitHub liefert nur aus.
+
 ### `ci.yml` (bei jedem Pull Request)
 
-Runner `xcode-27` (Apple-Chip, macOS 27): XcodeGen ausführen, bauen, alle Tests ausführen, Prüfung auf versehentlich eingecheckte Schlüssel.
+Linux-Runner: Prüfung auf versehentlich eingecheckte Schlüssel und Tests der Release-Skripte.
 
-### `release.yml` (bei jedem Merge auf `main`)
+### `scripts/test.sh` (vor jedem Merge)
 
-1. Tests ausführen
-2. `semantic-release` bestimmt die Version aus den Commits; ohne `feat`, `fix` oder `perf` endet der Lauf hier
-3. `CHANGELOG.md` erzeugen, **bevor** gebaut wird, damit der neue Eintrag in der App steckt
-4. App nur für `arm64` bauen, mit Version und laufender Buildnummer
-5. Signieren und als `RDE-rename-x.y.z.dmg` verpacken
-6. Update mit EdDSA signieren und `appcast.xml` erzeugen
-7. Changelog mit `[skip ci]` committen, Tag setzen, Release mit DMG und `appcast.xml` veröffentlichen
+Logik-Tests und Oberflächentests. Letztere übernehmen kurz Maus und Tastatur; mit `--ohne-oberflaeche` entfallen sie.
 
-Es läuft immer nur ein Release gleichzeitig. Als Startpunkt wird der Tag `v0.0.0` gesetzt, damit die erste Version nicht direkt `1.0.0` wird.
+### `scripts/release.sh` (von Hand auf `main`)
 
-### GitHub Secrets
+1. Prüfen, dass `main` sauber und auf dem Stand von GitHub ist
+2. Version aus den Commits bestimmen; ohne `feat`, `fix` oder `perf` endet der Lauf hier
+3. Tests ausführen
+4. `CHANGELOG.md` erzeugen, **bevor** gebaut wird, damit der neue Eintrag in der App steckt
+5. App nur für `arm64` bauen, mit Version und steigender Buildnummer
+6. Signieren und als `RDE-rename-x.y.z.dmg` verpacken
+7. Update mit EdDSA signieren und `appcast.xml` erzeugen
+8. Release als Entwurf mit DMG und `appcast.xml` hochladen, Changelog committen, Tag setzen, Release freigeben
 
-| Name | Inhalt |
+Als Startpunkt dient der Tag `v0.0.0`.
+
+### Schlüssel
+
+Beide liegen nur auf dem Mac des Nutzers, nicht auf GitHub:
+
+| Schlüssel | Ort |
 |---|---|
-| `SPARKLE_PRIVATE_KEY` | Privater Schlüssel für Updates |
-| `SIGNING_CERT_P12` | Selbst erstelltes Zertifikat (Base64) |
-| `SIGNING_CERT_PASSWORD` | Passwort dazu |
+| Update-Schlüssel (EdDSA) | Anmeldeschlüsselbund, Account `rde-rename` |
+| Signaturzertifikat | `~/Library/Keychains/rde-rename-signing.keychain-db`, Passwort im Anmeldeschlüsselbund |
 
-Claude Code erzeugt sie auf dem Mac und hinterlegt sie mit `gh secret set`, ohne sie auszugeben. **Der Nutzer muss den Sparkle-Schlüssel zusätzlich sichern**, z. B. im Passwortmanager. Geht er verloren, können installierte Versionen keine Updates mehr einspielen.
+**Der Nutzer muss den Update-Schlüssel zusätzlich sichern**, z. B. im Passwortmanager. Geht er verloren, können installierte Versionen keine Updates mehr einspielen. Ein verlorenes Zertifikat lässt sich mit `scripts/create-signing-identity.sh` ersetzen; macOS fragt dann einmal erneut nach den Zugriffsrechten.
 
 ---
 
@@ -421,7 +429,7 @@ Claude Code erzeugt sie auf dem Mac und hinterlegt sie mit `gh secret set`, ohne
 
 - [ ] Repo, Lizenz, README, `CLAUDE.md` und Projektstruktur anlegen
 - [ ] Leere App mit Hauptfenster und „Über“ mit Versionsnummer
-- [ ] `ci.yml` und `release.yml` einrichten
+- [ ] `ci.yml` und `scripts/release.sh` einrichten
 - [ ] Sparkle einbauen und Versionsverlauf anzeigen
 
 **Abnahme:** Version A aus dem GitHub-Release ist installiert und aktualisiert sich per Klick auf Version B. Der Versionsverlauf zeigt beide.
