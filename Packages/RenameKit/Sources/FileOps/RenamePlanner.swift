@@ -15,7 +15,20 @@ public actor RenamePlanner {
     private struct Listing {
         var names: [String]
         var folded: Set<String>
+        /// Dateien, die keine Videos sind, in Vergleichsform.
+        var others: [String]
     }
+
+    private struct SeriesPlace: Hashable {
+        var folder: String
+        var titles: [String]
+        var year: Int?
+    }
+
+    // Bei vielen Dateien derselben Serie stellt sich dieselbe Frage immer wieder.
+    private var folderStates: [String: Bool] = [:]
+    private var seasonParents: [SeriesPlace: String?] = [:]
+    private var seasonNames: [String: [(season: Int, name: String)]] = [:]
 
     private struct Place {
         var folder: String
@@ -30,7 +43,12 @@ public actor RenamePlanner {
     }
 
     /// Nach jeder Änderung auf der Platte aufrufen.
-    public func forget() { listings = [:] }
+    public func forget() {
+        listings = [:]
+        folderStates = [:]
+        seasonParents = [:]
+        seasonNames = [:]
+    }
 
     /// - Parameter folderChoices: Entscheidungen des Nutzers je Staffelordner; ohne Eintrag gilt der Vorschlag.
     public func plan(_ requests: [RenameRequest], seriesFolders: Bool, folderChoices: [String: Bool] = [:]) -> RenamePlan {
@@ -70,11 +88,11 @@ public actor RenamePlanner {
         guard !file.isUnchanged else { return file }
 
         if let current = place.current {
-            var taken = listing(current).folded
-            if staysInFolder { taken.remove(Path.fold(name)) }
-            if taken.contains(Path.fold(request.newName)) { file.conflict = .targetExists }
+            let new = Path.fold(request.newName)
+            let isOwnName = staysInFolder && new == Path.fold(name)
+            if !isOwnName, listing(current).folded.contains(new) { file.conflict = .targetExists }
             // Unterscheiden sich zwei vorhandene Namen nur in der Schreibweise, ist das Ziel ebenfalls belegt.
-            if staysInFolder, listing(current).names.contains(request.newName) { file.conflict = .targetExists }
+            if isOwnName, name != request.newName, listing(current).names.contains(request.newName) { file.conflict = .targetExists }
         }
         if !staysInFolder {
             let count = companions(of: name, in: folder)
@@ -86,17 +104,22 @@ public actor RenamePlanner {
     /// Zählt Dateien mit demselben Namensanfang, etwa `Folge.de.srt` zu `Folge.mkv`.
     private func companions(of name: String, in folder: String) -> Int {
         let stem = Path.fold(name.lastIndex(of: ".").map { String(name[..<$0]) } ?? name) + "."
-        return listing(folder).names.count {
-            let other = Path.fold($0)
-            let ending = other.lastIndex(of: ".").map { String(other[other.index(after: $0)...]) } ?? ""
-            return other.hasPrefix(stem) && other != Path.fold(name) && !MediaScanner.videoExtensions.contains(ending)
-        }
+        let own = Path.fold(name)
+        return listing(folder).others.count { $0.hasPrefix(stem) && $0 != own }
     }
 
     // MARK: Ordner
 
     /// Ordner, in dem die Staffelordner der Serie liegen, falls es ihn schon gibt.
     private func seasonParent(_ episode: RenameRequest.Episode, from folder: String) -> String? {
+        let key = SeriesPlace(folder: folder, titles: episode.seriesTitles, year: episode.year)
+        if let known = seasonParents[key] { return known }
+        let parent = findSeasonParent(episode, from: folder)
+        seasonParents[key] = .some(parent)
+        return parent
+    }
+
+    private func findSeasonParent(_ episode: RenameRequest.Episode, from folder: String) -> String? {
         if SeasonFolder(name: Path.name(folder))?.seriesText.isEmpty == true { return Path.parent(folder) }
         if isSeries(Path.name(folder), episode) { return folder }
         return listing(folder).names.sorted().first { isSeries($0, episode) && isFolder(Path.join(folder, $0)) }
@@ -149,10 +172,13 @@ public actor RenamePlanner {
     }
 
     private func seasonFolders(_ season: Int, in parent: String) -> [String] {
-        listing(parent).names.filter {
-            guard let folder = SeasonFolder(name: $0) else { return false }
-            return folder.season == season && folder.seriesText.isEmpty && isFolder(Path.join(parent, $0))
-        }.sorted()
+        if seasonNames[parent] == nil {
+            seasonNames[parent] = listing(parent).names.sorted().compactMap {
+                guard let folder = SeasonFolder(name: $0), folder.seriesText.isEmpty else { return nil }
+                return (folder.season, $0)
+            }
+        }
+        return (seasonNames[parent] ?? []).filter { $0.season == season && isFolder(Path.join(parent, $0.name)) }.map(\.name)
     }
 
     private func isSeries(_ name: String, _ episode: RenameRequest.Episode) -> Bool {
@@ -164,14 +190,21 @@ public actor RenamePlanner {
     }
 
     private func isFolder(_ path: String) -> Bool {
-        (try? files.status(path))??.isDirectory == true
+        if let known = folderStates[path] { return known }
+        let isDirectory = (try? files.status(path))??.isDirectory == true
+        folderStates[path] = isDirectory
+        return isDirectory
     }
 
     private func listing(_ folder: String) -> Listing {
         if let known = listings[folder] { return known }
         // Ist der Ordner nicht lesbar, prüft das Umbenennen später trotzdem jeden Zielnamen.
         let names = (try? files.names(in: folder)) ?? []
-        let listing = Listing(names: names, folded: Set(names.map(Path.fold)))
+        let folded = names.map(Path.fold)
+        let listing = Listing(names: names, folded: Set(folded), others: folded.filter { name in
+            let ending = name.lastIndex(of: ".").map { String(name[name.index(after: $0)...]) } ?? ""
+            return !MediaScanner.videoExtensions.contains(ending)
+        })
         listings[folder] = listing
         return listing
     }

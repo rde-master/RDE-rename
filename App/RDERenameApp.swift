@@ -57,6 +57,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// macOS startet die App manchmal ohne Fenster, etwa beim Öffnen einer Datei oder aus altem Zustand.
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        if AppInfo.isUITest, let name = UserDefaults.standard.string(forKey: "UITestAppearance") {
+            NSApp.appearance = NSAppearance(named: name == "hell" ? .aqua : .darkAqua)
+        }
+        #endif
         DispatchQueue.main.async {
             guard !NSApp.windows.contains(where: { $0.identifier?.rawValue == WindowID.main && $0.isVisible }) else { return }
             Self.openMainWindow?()
@@ -104,6 +109,11 @@ private struct AppCommands: Commands {
                 .disabled(!updater.canCheckForUpdates)
         }
         CommandGroup(replacing: .help) {
+            Button("Einrichtungsassistent") {
+                openWindow(id: WindowID.main)
+                library.showsSetup = true
+            }
+            .disabled(library.manualItem != nil)
             Button("Versionsverlauf") { openWindow(id: WindowID.changelog) }
         }
     }

@@ -131,4 +131,14 @@ import Testing
         let request = box.episode("Dark/a.mkv", "1.mkv")
         #expect(await plan([request]).files[request.path]?.conflict == .targetExists)
     }
+
+    /// Viele Folgen in einem Ordner dürfen die Planung nicht quadratisch verlangsamen.
+    @Test func tausendDateienInEinemOrdner() async throws {
+        let box = try Sandbox((1...1000).map { "Dark S01E\($0).mkv" })
+        let requests = (1...1000).map { box.episode("Dark S01E\($0).mkv", "Dark - S01E\($0).mkv") }
+        let start = ContinuousClock.now
+        let plan = await plan(requests)
+        #expect(ContinuousClock.now - start < .seconds(3))
+        #expect(plan.files.count == 1000 && plan.files.values.allSatisfy { $0.conflict == nil })
+    }
 }

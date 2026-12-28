@@ -44,3 +44,6 @@
 | 28.12.2026 | OMDb: Der Tageszähler liegt in der Cache-Datenbank und bleibt beim Leeren erhalten | Das Limit gilt auch nach einem Neustart |
 | 28.12.2026 | Eine reine Zahl in der manuellen Suche zeigt Titel und zusätzlich den Eintrag mit dieser TMDB-Nummer | „1917“ kann beides sein |
 | 28.12.2026 | Gemerkte Serien haben eine eigene Datenbank und gelten je Seriennamen samt Jahr | Cache leeren darf sie nicht löschen |
+| 28.12.2026 | Beim Einlesen erfährt die Oberfläche höchstens viermal je Sekunde von Änderungen, und alle Zeilen sind gleich hoch | Mit 1000 Dateien baute sich die Tabelle sonst ständig neu auf; das Einlesen dauerte über eine Minute statt 2 bis 4 Sekunden |
+| 28.12.2026 | Der Oberflächentest mit 1000 Dateien scheitert, wenn der Hauptthread länger als 1 Sekunde steht | Gemessen sind rund 0,2 Sekunden; der Abstand verhindert Fehlalarme bei ausgelastetem Mac |
+| 28.12.2026 | `scripts/bilder.sh` nimmt die Bilder der README im Oberflächentest mit Beispieldaten auf | So bleiben sie aktuell und zeigen keine Dateien des Nutzers |

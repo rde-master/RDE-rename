@@ -57,13 +57,23 @@ struct MediaItem: Identifiable, Sendable {
 
 @MainActor @Observable
 final class MediaLibrary {
-    private(set) var items: [MediaItem] = []
+    private(set) var items: [MediaItem] {
+        get {
+            _ = revision
+            return storage
+        }
+        _modify {
+            defer { revision += 1 }
+            yield &storage
+        }
+    }
     private(set) var isWorking = false
     private(set) var unreadableCount = 0
     /// Letztes Problem mit einem Anbieter, für den Hinweis über der Liste.
     private(set) var problem: ProviderError?
     var showsImporter = false
     var asksForUndo = false
+    var showsSetup = false
     /// Markierte Zeile, für ⌘F.
     var highlighted: String?
     /// Datei, für die das Suchfenster offen ist.
@@ -99,7 +109,13 @@ final class MediaLibrary {
 
     let services: SearchServices
 
-    private var indexByURL: [URL: Int] = [:]
+    /// Beim Einlesen ändern sich Tausende Zeilen kurz hintereinander. Die Oberfläche erfährt davon gesammelt über `revision`.
+    @ObservationIgnored private var storage: [MediaItem] = []
+    private var revision = 0
+    @ObservationIgnored private var publishing: Task<Void, Never>?
+    private static let publishInterval = Duration.milliseconds(250)
+
+    @ObservationIgnored private var indexByURL: [URL: Int] = [:]
     private var work: Task<Void, Never>?
     private var planning: Task<Void, Never>?
     private var renaming: Task<Void, Never>?
@@ -107,6 +123,8 @@ final class MediaLibrary {
     /// Die Vorschau entspricht dem letzten Stand der Liste.
     private(set) var isPlanned = true
     @ObservationIgnored private var planIsPending = false
+    @ObservationIgnored private var isPlanning = false
+    @ObservationIgnored private var needsPlanAgain = false
     private let planner = RenamePlanner()
     private let renamer = Renamer(historyURL: AppInfo.dataURL("history.sqlite"))
 
@@ -149,6 +167,8 @@ final class MediaLibrary {
         folderChoices = [:]
         isPlanned = true
         planIsPending = false
+        isPlanning = false
+        needsPlanAgain = false
         paused = nil
         notice = nil
         highlighted = nil
@@ -252,25 +272,32 @@ final class MediaLibrary {
         isPlanned && !isWorking && progress == nil && paused == nil && (!plan.acceptedFolders.isEmpty || items.contains(where: \.isSelected))
     }
 
-    /// Fasst viele Änderungen kurz hintereinander zu einer Planung zusammen.
+    /// Fasst viele Änderungen kurz hintereinander zu einer Planung zusammen. `delay` null heißt: der Nutzer wartet darauf.
     private func schedulePlan(delay: Duration = .milliseconds(200)) {
-        if planIsPending && delay > .zero { return }
+        if isPlanned { isPlanned = false }
+        // Eine laufende Planung darf fertig werden, sonst käme beim Einlesen nie eine zum Zug.
+        if planIsPending && delay > .zero {
+            needsPlanAgain = needsPlanAgain || isPlanning
+            return
+        }
         planIsPending = true
-        isPlanned = false
+        isPlanning = false
+        needsPlanAgain = false
         planning?.cancel()
         planning = Task {
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
-            planIsPending = false
-            let requests = items.compactMap(\.request)
-            let result = await planner.plan(requests, seriesFolders: usesSeriesFolders, folderChoices: folderChoices)
-            // Kam inzwischen etwas dazu, folgt gleich die nächste Planung.
+            isPlanning = true
+            let result = await planner.plan(storage.compactMap(\.request), seriesFolders: usesSeriesFolders, folderChoices: folderChoices)
             guard !Task.isCancelled else { return }
+            isPlanning = false
+            planIsPending = false
             plan = result
-            isPlanned = true
-            for index in items.indices {
-                items[index].plan = items[index].request.flatMap { result.files[$0.path] }
+            for index in storage.indices {
+                storage[index].plan = storage[index].request.flatMap { result.files[$0.path] }
             }
+            revision += 1
+            if needsPlanAgain { schedulePlan(delay: delay) } else { isPlanned = true }
         }
     }
 
@@ -420,17 +447,28 @@ final class MediaLibrary {
     /// Wiederhergestellte Dateien, die in der Liste stehen, werden neu eingelesen.
     private func reload(_ steps: [RenameStep]) {
         var restored: [URL] = []
+        var removed = Set<String>()
+        // Auf einmal entfernen, einzeln wäre es bei tausend Dateien spürbar langsam.
+        func removeFiles() {
+            guard !removed.isEmpty else { return }
+            items.removeAll { removed.contains($0.url.path) }
+            removed = []
+        }
+        var listed = Set(items.map(\.url.path))
         for step in steps {
             if step.kind == .folder {
+                removeFiles()
                 relocate(from: step.source, to: step.target)
+                listed = Set(items.map(\.url.path))
                 restored = restored.map {
                     $0.path.hasPrefix(step.source + "/") ? URL(filePath: step.target + $0.path.dropFirst(step.source.count)) : $0
                 }
-            } else if let index = items.firstIndex(where: { $0.url.path == step.source }) {
-                items.remove(at: index)
+            } else if listed.contains(step.source) {
+                removed.insert(step.source)
                 restored.append(URL(filePath: step.target))
             }
         }
+        removeFiles()
         rebuildIndex()
         refresh()
         guard !restored.isEmpty else { return }
@@ -475,9 +513,10 @@ final class MediaLibrary {
         }
         guard !Task.isCancelled else { return }
         for item in newItems {
-            indexByURL[item.url] = items.count
-            items.append(item)
+            indexByURL[item.url] = storage.count
+            storage.append(item)
         }
+        revision += 1
         unreadableCount += unreadable
         await process(newItems.map(\.url))
     }
@@ -490,7 +529,7 @@ final class MediaLibrary {
 
         async let probing: Void = Self.forEach(waiting, parallel: Self.parallelProbes) { url in
             let media = await Self.probe(url)
-            await self.update(url) {
+            await self.collect(url) {
                 $0.media = media
                 $0.state = .searching
             }
@@ -509,9 +548,9 @@ final class MediaLibrary {
         do {
             let proposal = try await services.resolver.proposal(for: item.file)
             guard !Task.isCancelled else { return }
-            if let problem = proposal.problem { self.problem = problem }
-            update(url) { $0.state = .ready(proposal) }
-            schedulePlan()
+            if let problem = proposal.problem, self.problem != problem { self.problem = problem }
+            collect(url) { $0.state = .ready(proposal) }
+            schedulePlan(delay: .seconds(1))
         } catch is CancellationError {
             return
         } catch {
@@ -521,15 +560,27 @@ final class MediaLibrary {
 
     private func report(_ error: ProviderError, for url: URL) {
         guard !Task.isCancelled else { return }
-        problem = error
-        update(url) { $0.state = .failed(error) }
+        if problem != error { problem = error }
+        collect(url) { $0.state = .failed(error) }
     }
 
-    private func item(_ url: URL) -> MediaItem? { indexByURL[url].map { items[$0] } }
+    private func item(_ url: URL) -> MediaItem? { indexByURL[url].map { storage[$0] } }
 
     private func update(_ url: URL, _ change: (inout MediaItem) -> Void) {
         guard !Task.isCancelled, let index = indexByURL[url] else { return }
         change(&items[index])
+    }
+
+    /// Wie `update`, zeigt die Änderung aber erst mit der nächsten Sammelaktualisierung.
+    private func collect(_ url: URL, _ change: (inout MediaItem) -> Void) {
+        guard !Task.isCancelled, let index = indexByURL[url] else { return }
+        change(&storage[index])
+        guard publishing == nil else { return }
+        publishing = Task {
+            try? await Task.sleep(for: Self.publishInterval)
+            publishing = nil
+            revision += 1
+        }
     }
 
     private nonisolated static func providerError(_ error: any Error) -> ProviderError {

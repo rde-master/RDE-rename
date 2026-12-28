@@ -58,6 +58,8 @@ struct HistoryView: View {
             Spacer()
             Button("Rückgängig …") { runToUndo = run }
                 .disabled(!run.canUndo || !library.canUndo)
+                .accessibilityLabel("Durchgang vom \(run.date.formatted(date: .long, time: .shortened)) rückgängig machen")
+                .accessibilityIdentifier("undoRun")
         }
     }
 }
@@ -68,7 +70,7 @@ private struct EntryRow: View {
 
     var body: some View {
         HStack {
-            Image(systemName: entry.kind == .file ? "film" : "folder").foregroundStyle(.secondary)
+            Image(systemName: entry.kind == .file ? "film" : "folder").foregroundStyle(.secondary).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 if entry.kind == .createFolder {
                     Text("Neuer Ordner: \(entry.shownTarget)")
@@ -82,6 +84,7 @@ private struct EntryRow: View {
             Spacer()
             if entry.kind == .file && entry.state == .done {
                 Button("Rückgängig") { library.undo(entry: entry) }.disabled(!library.canUndo)
+                    .accessibilityLabel("\((entry.shownTarget as NSString).lastPathComponent) rückgängig machen")
             } else {
                 Text(entry.stateText).foregroundStyle(.secondary)
             }

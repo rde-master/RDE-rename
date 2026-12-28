@@ -6,6 +6,7 @@ struct MainView: View {
     @Bindable var library: MediaLibrary
     @Environment(\.openWindow) private var openWindow
     @AppStorage("lastSeenVersion") private var lastSeenVersion: String?
+    @AppStorage("setupShown") private var setupShown = false
     @State private var showsLocationHint = false
     @State private var isDropTarget = false
     @State private var filter = PreviewFilter.all
@@ -51,6 +52,7 @@ struct MainView: View {
             await library.recover()
             handleLaunch()
         }
+        .sheet(isPresented: $library.showsSetup) { SetupView(services: library.services) }
         .sheet(item: $library.manualItem) { ManualSearchView(library: library, item: $0) }
         .confirmationDialog("Letzten Durchgang rückgängig machen?", isPresented: $library.asksForUndo,
                             presenting: library.lastUndoable) { run in
@@ -61,7 +63,8 @@ struct MainView: View {
         }
         .onChange(of: library.services.revision) { library.retry() }
         .alert("RDE-rename in den Ordner „Programme“ bewegen", isPresented: $showsLocationHint) {
-            Button("OK") {}
+            // Zwei Hinweise zugleich kann das Fenster nicht zeigen, deshalb folgt der Assistent danach.
+            Button("OK") { showSetupIfNeeded() }
         } message: {
             Text("Updates funktionieren nur, wenn die App im Ordner „Programme“ liegt. "
                 + "Beende die App, ziehe sie dorthin und starte sie neu.")
@@ -80,7 +83,7 @@ struct MainView: View {
                 if library.unreadableCount > 0 { Text(unreadableText) }
             } actions: {
                 Button("Öffnen …") { library.showsImporter = true }
-                if !library.services.hasToken { SettingsLink { Text("TMDB-Token eintragen …") } }
+                if !library.services.hasToken { Button("TMDB-Token eintragen …") { library.showsSetup = true } }
             }
         }
     }
@@ -177,11 +180,22 @@ struct MainView: View {
         if AppInfo.isUITest, let path = UserDefaults.standard.string(forKey: "UITestOpen") {
             library.add([URL(filePath: path)])
         }
+        #if DEBUG
+        StressTest.startIfRequested(library)
+        #endif
+        if AppInfo.isUITest, UserDefaults.standard.bool(forKey: "UITestSetup") { library.showsSetup = true }
         guard !AppInfo.isUITest, !AppInfo.isDevelopmentBuild else { return }
         if UpdateNotice.shouldShow(current: AppInfo.version, lastSeen: lastSeenVersion) {
             openWindow(id: WindowID.changelog)
         }
         lastSeenVersion = AppInfo.version
         showsLocationHint = !AppInfo.isInApplicationsFolder
+        if !showsLocationHint { showSetupIfNeeded() }
+    }
+
+    private func showSetupIfNeeded() {
+        guard !setupShown, !library.services.hasToken else { return }
+        setupShown = true
+        library.showsSetup = true
     }
 }

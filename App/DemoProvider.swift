@@ -27,10 +27,12 @@ struct DemoProvider: MovieProvider, SeriesProvider {
     }
 
     func searchSeries(_ query: String, year: Int?, page: Int) async throws -> SearchPage { self.page([Self.dark], query) }
-    func seasons(of series: TitleDetails) async throws -> [Int] { [1] }
+    func seasons(of series: TitleDetails) async throws -> [Int] { [1, 2, 3] }
     func series(id: String) async throws -> TitleDetails { Self.dark }
     func episodes(of series: TitleDetails, season: Int) async throws -> [EpisodeInfo] {
-        [EpisodeInfo(number: 1, title: "Geheimnisse"), EpisodeInfo(number: 2, title: "Lügen")]
+        ["Geheimnisse", "Lügen", "Gestern und heute", "Doppelleben", "Wahrheiten", "Sic Mundus Creatus Est",
+         "Kreuzwege", "Was man sät, das wird man ernten", "Alles ist jetzt", "Alpha und Omega"]
+            .enumerated().map { EpisodeInfo(number: $0 + 1, title: $1) }
     }
 }
 #endif

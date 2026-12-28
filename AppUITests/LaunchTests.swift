@@ -78,7 +78,7 @@ final class LaunchTests: XCTestCase {
         shot.name = "Verlauf"
         shot.lifetime = .keepAlways
         add(shot)
-        history.buttons["Rückgängig …"].firstMatch.click()
+        history.buttons["undoRun"].firstMatch.click()
         let confirm = history.sheets.buttons["Rückgängig machen"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10))
         confirm.click()
@@ -124,5 +124,115 @@ final class LaunchTests: XCTestCase {
             XCTAssertTrue(match.waitForExistence(timeout: 10), name)
         }
         XCTAssertTrue(app.buttons["2 Dateien umbenennen"].waitForExistence(timeout: 10))
+    }
+
+    private func makeFolder(_ names: [String]) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "rde-ui-\(UUID().uuidString)")
+        for name in names {
+            let url = folder.appending(path: name)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: url)
+        }
+        return folder
+    }
+
+    private func attach(_ element: XCUIElement, _ name: String) {
+        let shot = XCTAttachment(screenshot: element.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func testAssistent() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITest", "YES", "-UITestSetup", "YES"]
+        app.launch()
+        let next = app.buttons["Weiter"]
+        XCTAssertTrue(next.waitForExistence(timeout: 20))
+        attach(app.windows["RDE-rename"], "Willkommen")
+        next.click()
+        let check = app.buttons["Prüfen und sichern"]
+        XCTAssertTrue(app.secureTextFields["setupToken"].waitForExistence(timeout: 10))
+        XCTAssertFalse(check.isEnabled)
+        attach(app.windows["RDE-rename"], "Token")
+        app.buttons["Später"].click()
+        XCTAssertTrue(app.buttons["TMDB-Token eintragen …"].waitForExistence(timeout: 10))
+    }
+
+    /// Tausend Dateien einlesen, umbenennen und zurücknehmen, ohne dass die Oberfläche spürbar steht.
+    func testTausendDateien() throws {
+        let films = (0..<500).map { "Film \($0)/dune.2021.german.mkv" }
+        let episodes = (0..<500).map { "Dark/Staffel \($0 / 10 + 1)/dark.s\($0 / 10 + 1)e\($0 % 10 + 1).mkv" }
+        let folder = try makeFolder(films + episodes)
+        let result = FileManager.default.temporaryDirectory.appending(path: "rde-messung-\(UUID().uuidString).txt")
+        defer {
+            try? FileManager.default.removeItem(at: folder)
+            try? FileManager.default.removeItem(at: result)
+        }
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITest", "YES", "-UITestDemo", "YES", "-seriesFolders", "YES",
+                               "-UITestOpen", folder.path, "-UITestStress", result.path]
+        app.launch()
+        let written = expectation(for: NSPredicate { _, _ in FileManager.default.fileExists(atPath: result.path) }, evaluatedWith: nil)
+        wait(for: [written], timeout: 80)
+        let text = try String(contentsOf: result, encoding: .utf8)
+        print("Messung:\n\(text)")
+        XCTAssertTrue(text.contains("Dateien: 1000,"), text)
+        XCTAssertEqual(text.matches(of: /fertig true/).count, 3, text)
+        for pause in text.matches(of: /längste Pause (\d+) ms/) {
+            XCTAssertLessThan(Int(pause.1) ?? .max, 1000, text)
+        }
+    }
+
+    /// Hell und Dunkel, dazu Tastenkürzel und die Prüfung der Bedienungshilfen. Liefert auch die Bilder für die README.
+    func testAussehenUndTastatur() throws {
+        // Mit echten Videos zeigen die Bilder Auflösung und Kanäle, siehe scripts/bilder.sh.
+        let given = ProcessInfo.processInfo.environment["RDE_BILDER"].map { URL(filePath: $0) }
+        let folder = try given ?? makeFolder(["Dune.2021.German.1080p.mkv", "Dark.S01E01.German.mkv", "Oldboy.mkv", "Urlaub.mkv"])
+        defer { if given == nil { try? FileManager.default.removeItem(at: folder) } }
+        for look in ["hell", "dunkel"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-UITest", "YES", "-UITestDemo", "YES", "-seriesFolders", "NO",
+                                   "-UITestAppearance", look, "-UITestOpen", folder.path]
+            app.launch()
+            let window = app.windows["RDE-rename"]
+            let episode = app.staticTexts.matching(NSPredicate(format: "value == %@", "Dark - S01E01 - Geheimnisse.mkv")).firstMatch
+            XCTAssertTrue(episode.waitForExistence(timeout: 20))
+            let rename = app.buttons["renameButton"]
+            expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: rename)
+            waitForExpectations(timeout: 10)
+            attach(window, "Vorschau-\(look)")
+            try app.performAccessibilityAudit { issue in
+                print("Bedienungshilfen: \(issue.compactDescription) – \(issue.element?.debugDescription.prefix(300) ?? "?")")
+                // Zellen und Menüknöpfe baut SwiftUI selbst, Kontraste folgen den Systemfarben. Alles andere ist unser Fehler.
+                let ownedBySystem: [XCUIElement.ElementType] = [.group, .menuButton]
+                return issue.auditType == .contrast || issue.element.map { ownedBySystem.contains($0.elementType) } ?? true
+            }
+
+            episode.click()
+            app.typeKey("f", modifierFlags: .command)
+            XCTAssertTrue(app.textFields["manualQuery"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Dark (2017)' OR value CONTAINS 'Dark (2017)'"))
+                .firstMatch.waitForExistence(timeout: 10))
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Dark (2017)' OR value CONTAINS 'Dark (2017)'")).firstMatch.click()
+            XCTAssertTrue(app.checkBoxes["1. Geheimnisse"].waitForExistence(timeout: 10))
+            attach(window, "Suche-\(look)")
+            app.typeKey(.escape, modifierFlags: [])
+
+            let before = try FileManager.default.subpathsOfDirectory(atPath: folder.path).sorted()
+            app.typeKey(.return, modifierFlags: .command)
+            let done = app.staticTexts.matching(NSPredicate(format: "value ENDSWITH 'umbenannt.'")).firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout: 10))
+            XCTAssertNotEqual(try FileManager.default.subpathsOfDirectory(atPath: folder.path).sorted(), before)
+            app.typeKey("z", modifierFlags: .command)
+            let confirm = app.buttons["Rückgängig machen"].firstMatch
+            XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+            confirm.click()
+            let undone = app.staticTexts.matching(NSPredicate(format: "value ENDSWITH 'wiederhergestellt.'")).firstMatch
+            XCTAssertTrue(undone.waitForExistence(timeout: 10))
+            XCTAssertEqual(try FileManager.default.subpathsOfDirectory(atPath: folder.path).sorted(), before)
+            app.terminate()
+        }
     }
 }

@@ -9,6 +9,7 @@ scripts/test.sh --ohne-oberflaeche    # Skripte und Logik testen
 scripts/test.sh                       # zusätzlich Oberflächentests, übernimmt kurz Maus und Tastatur
 mkdir -p build && xcodegen generate   # Xcode-Projekt erzeugen
 scripts/build.sh 0.0.0 0              # App nach build/RDE-rename.app bauen
+scripts/bilder.sh                     # README-Bilder neu aufnehmen, übernimmt kurz Maus und Tastatur
 scripts/release.sh                    # main als neue Version veröffentlichen
 ```
 
@@ -36,4 +37,4 @@ Kurze Branches, Pull Request, Squash-Merge nur bei grünen Tests (`scripts/test.
 
 ## Stand
 
-Phasen 1 und 2: abgeschlossen. Phasen 3 bis 5: umgesetzt, Abnahme durch den Nutzer offen (echtes TMDB, Kopien auf dem NAS).
+Phasen 1 und 2: abgeschlossen. Phasen 3 bis 6: umgesetzt, Abnahme durch den Nutzer offen (echtes TMDB, Kopien auf dem NAS, Plex und Emby). Version 1.0.0 erst danach.
