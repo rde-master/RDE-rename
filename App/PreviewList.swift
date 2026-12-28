@@ -119,7 +119,7 @@ private struct NameChange: View {
     let new: String?
     let isActive: Bool
     var note: String?
-    var noteColor = Color.secondary
+    var destination: RenamePlan.Destination?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -134,7 +134,12 @@ private struct NameChange: View {
                 .font(new == nil ? .body : .callout)
                 .foregroundStyle(new == nil ? .primary : .secondary)
             }
-            if let note { Text(note).font(.caption).foregroundStyle(noteColor).help(note) }
+            if destination != nil || note != nil {
+                HStack(spacing: 8) {
+                    if let destination { DestinationLabel(destination: destination).layoutPriority(1) }
+                    if let note { Text(note).font(.caption).foregroundStyle(.secondary).help(note) }
+                }
+            }
         }
         .lineLimit(1)
         .truncationMode(.middle)
@@ -155,7 +160,8 @@ private struct FileRow: View {
                 .disabled(!item.isSelectable || library.progress != nil)
             PosterView(url: item.proposal?.chosen?.summary.posterURL, title: item.proposal?.chosen?.displayTitle,
                        isMovie: item.episodeName == nil)
-            NameChange(old: item.name, new: item.newNameText, isActive: !isWaiting, note: item.noteText)
+            NameChange(old: item.name, new: item.newNameText, isActive: !isWaiting, note: item.noteText,
+                       destination: item.plan?.isUnchanged == true || item.conflict != nil ? nil : item.plan?.destination)
                 .help(item.plan?.target ?? item.url.path)
                 .layoutPriority(1)
             Spacer(minLength: 0)

@@ -49,11 +49,13 @@ public actor Renamer {
     private let url: URL
     private var openHistory: History?
     private var shares: Set<String> = []
+    private var copying: (@Sendable (Double) -> Void)?
     /// Manche Freigaben runden das Änderungsdatum auf zwei Sekunden.
     private static let dateTolerance = 2.0
 
     /// Bricht einen Durchgang ab; einzelne Dateien melden `RenameProblem`.
     private struct Halt: Error { let stop: RenameReport.Stop }
+    private static let temporaryPrefix = ".rde-rename-"
 
     public init(historyURL: URL, files: any FileSystem = LocalFileSystem()) {
         url = historyURL
@@ -62,9 +64,14 @@ public actor Renamer {
 
     // MARK: Umbenennen
 
-    /// - Parameter run: Durchgang, der fortgesetzt wird.
+    /// - Parameters:
+    ///   - run: Durchgang, der fortgesetzt wird.
+    ///   - copying: Anteil der Datei, die gerade auf ein anderes Laufwerk kopiert wird.
     public func rename(_ steps: [RenameStep], continuing run: Int64? = nil,
-                       progress: @Sendable (Int) -> Void = { _ in }) async -> RenameReport {
+                       progress: @Sendable (Int) -> Void = { _ in },
+                       copying: @escaping @Sendable (Double) -> Void = { _ in }) async -> RenameReport {
+        self.copying = copying
+        defer { self.copying = nil }
         var report = RenameReport(run: run, remaining: steps)
         do {
             try settleOpenEntries()
@@ -109,14 +116,18 @@ public actor Renamer {
               status.isDirectory == (step.kind == .folder) else {
             throw RenameProblem.file(.missing)
         }
-        if !Self.isSamePlace(source, target), try check(target, volume: volume) != nil {
+        let targetVolume = try self.targetVolume(of: target) ?? volume
+        // Ordner bleiben immer, wo sie sind.
+        if step.kind == .folder && targetVolume != volume { throw RenameProblem.file(.differentVolume) }
+        if !Self.isSamePlace(source, target), try check(target, volume: targetVolume) != nil {
             throw RenameProblem.file(.exists)
         }
-        if step.kind == .file { try createFolders(for: target, run: run, volume: volume) }
+        if step.kind == .file { try createFolders(for: target, run: run, volume: targetVolume) }
 
         let entry = try saved {
             try $0.announce(run: run, kind: step.kind == .folder ? .folder : .file, source: source, target: target,
-                            shownSource: step.source, shownTarget: step.target, status: status, volume: volume)
+                            shownSource: step.source, shownTarget: step.target, status: status, volume: volume,
+                            targetVolume: targetVolume)
         }
         try move(entry, from: source, to: target, success: .done, failure: .failed)
     }
@@ -131,7 +142,7 @@ public actor Renamer {
         for folder in missing.reversed() {
             let entry = try saved {
                 try $0.announce(run: run, kind: .createFolder, source: folder, target: folder, shownSource: folder,
-                                shownTarget: folder, status: nil, volume: volume)
+                                shownTarget: folder, status: nil, volume: volume, targetVolume: volume)
             }
             do {
                 try files.createFolder(folder)
@@ -147,11 +158,12 @@ public actor Renamer {
     /// Bei verlorener Verbindung bleibt der Eintrag offen, weil der Ausgang unklar ist.
     private func move(_ entry: HistoryEntry, from: String, to: String, success: HistoryEntry.State,
                       failure: HistoryEntry.State) throws {
+        if entry.isCopy { return try copy(entry, from: from, to: to, success: success, failure: failure) }
         var temporary: String?
         do {
             if Self.isSamePlace(from, to) {
                 // Reine Änderungen der Groß-/Kleinschreibung lehnen NAS-Freigaben teils ab.
-                let name = Path.join(Path.parent(from), ".rde-rename-\(UUID().uuidString)")
+                let name = Path.join(Path.parent(from), Self.temporaryPrefix + UUID().uuidString)
                 try saved { try $0.setTemporary(name, for: entry) }
                 temporary = name
                 try files.rename(from, to: name)
@@ -171,14 +183,61 @@ public actor Renamer {
         try finish(entry, success)
     }
 
+    /// Verschiebt auf ein anderes Laufwerk. Das Original bleibt, bis die Kopie geprüft und an ihrem Platz ist.
+    /// Bei verlorener Verbindung bleibt der Eintrag offen, `settle` räumt später auf.
+    private func copy(_ entry: HistoryEntry, from: String, to: String, success: HistoryEntry.State,
+                      failure: HistoryEntry.State) throws {
+        let temporary = Path.join(Path.parent(to), Self.temporaryPrefix + UUID().uuidString)
+        try saved { try $0.setTemporary(temporary, for: entry) }
+        var isPlaced = false
+        do {
+            let report = copying
+            var shown = -1
+            try files.copy(from, to: temporary) { share in
+                let percent = Int(share * 100)
+                if percent != shown {
+                    shown = percent
+                    report?(share)
+                }
+                return !Task.isCancelled
+            }
+            // Hat jemand das Original währenddessen verändert, gilt die Kopie nicht.
+            guard let now = try files.status(from), matches(entry, now),
+                  let copied = try files.status(temporary), matches(entry, copied) else { throw FileError.copyDiffers }
+            try files.rename(temporary, to: to)
+            isPlaced = true
+            try files.removeFile(from)
+        } catch let error as FileError {
+            let problem = try problem(error, volume: entry.volume, entry.targetVolume)
+            do {
+                // Zurück auf Anfang, aber nur, wenn das Original wirklich noch da ist.
+                guard let original = try files.status(from), matches(entry, original) else { throw problem }
+                let leftover = isPlaced ? to : temporary
+                if try files.status(leftover) != nil { try files.removeFile(leftover) }
+            } catch let error as FileError {
+                throw try self.problem(error, volume: entry.volume, entry.targetVolume)
+            }
+            if error == .cancelled {
+                if failure == .failed { try saved { try $0.remove(entry) } } else { try saved { try $0.set(failure, for: entry) } }
+                throw Halt(stop: .cancelled)
+            }
+            try saved { try $0.set(failure, for: entry) }
+            throw problem
+        }
+        try finish(entry, success)
+    }
+
     private func finish(_ entry: HistoryEntry, _ state: HistoryEntry.State) throws {
         try saved { entry.kind == .folder ? try $0.finishFolder(entry, state: state) : try $0.set(state, for: entry) }
     }
 
     // MARK: Rückgängig
 
-    public func undo(run: Int64, progress: @Sendable (Int) -> Void = { _ in }) async -> UndoReport {
-        await undo(progress: progress) { try $0.entries(run: run).filter { $0.state == .done }.reversed() }
+    public func undo(run: Int64, progress: @Sendable (Int) -> Void = { _ in },
+                     copying: @escaping @Sendable (Double) -> Void = { _ in }) async -> UndoReport {
+        self.copying = copying
+        defer { self.copying = nil }
+        return await undo(progress: progress) { try $0.entries(run: run).filter { $0.state == .done }.reversed() }
     }
 
     /// Macht eine einzelne Datei rückgängig und räumt dabei leer gewordene, selbst angelegte Ordner auf.
@@ -217,8 +276,10 @@ public actor Renamer {
     }
 
     private func restore(_ entry: HistoryEntry) throws {
-        guard files.isConnected(volume: entry.volume) else { throw Halt(stop: .connectionLost) }
-        let status = try check(entry.target, volume: entry.volume)
+        guard files.isConnected(volume: entry.volume), files.isConnected(volume: entry.targetVolume) else {
+            throw Halt(stop: .connectionLost)
+        }
+        let status = try check(entry.target, volume: entry.targetVolume)
         if entry.kind == .createFolder {
             try saved { try $0.set(.undoing, for: entry) }
             do {
@@ -263,13 +324,14 @@ public actor Renamer {
         for id in try saved({ try $0.open() }).map(\.id) {
             guard let entry = try saved({ try $0.entry(id) }) else { continue }
             // Ist das Laufwerk gerade nicht da, bleibt der Eintrag offen.
-            guard files.isConnected(volume: entry.volume) else { continue }
+            guard files.isConnected(volume: entry.volume), files.isConnected(volume: entry.targetVolume) else { continue }
             do { try settle(entry) } catch is FileError { continue }
         }
     }
 
     private func settle(_ entry: HistoryEntry) throws {
         let wasUndoing = entry.state == .undoing
+        if entry.isCopy { return try settleCopy(entry, wasUndoing: wasUndoing) }
         if let temporary = entry.temporary, try files.status(temporary) != nil {
             let (goal, other) = wasUndoing ? (entry.source, entry.target) : (entry.target, entry.source)
             do { try files.rename(temporary, to: goal) } catch { try files.rename(temporary, to: other) }
@@ -285,6 +347,26 @@ public actor Renamer {
         case (_, true, true): try finish(entry, .undone)
         case (_, _, true): try saved { try $0.set(.done, for: entry) }
         default: try saved { try $0.set(.failed, for: entry) }
+        }
+    }
+
+    /// Liegen Original und Kopie nebeneinander, bleibt das Original und die eigene Kopie verschwindet.
+    private func settleCopy(_ entry: HistoryEntry, wasUndoing: Bool) throws {
+        let (from, to) = wasUndoing ? (entry.target, entry.source) : (entry.source, entry.target)
+        let isAtStart = try isPresent(entry, at: from)
+        let before: HistoryEntry.State = wasUndoing ? .done : .failed
+        if let temporary = entry.temporary, Path.name(temporary).hasPrefix(Self.temporaryPrefix), isAtStart,
+           try files.status(temporary) != nil {
+            // Die Kopie hatte ihren Platz noch nicht erreicht.
+            try files.removeFile(temporary)
+            return try saved { try $0.set(before, for: entry) }
+        }
+        let isAtGoal = try isPresent(entry, at: to)
+        if isAtStart && isAtGoal { try files.removeFile(to) }
+        if !isAtStart && isAtGoal {
+            try finish(entry, wasUndoing ? .undone : .done)
+        } else {
+            try saved { try $0.set(before, for: entry) }
         }
     }
 
@@ -317,9 +399,25 @@ public actor Renamer {
         return volume
     }
 
+    /// Laufwerk des nächsten vorhandenen Ordners über dem Ziel. `nil`, wenn es keins gibt.
+    private func targetVolume(of path: String) throws -> String? {
+        let parts = path.split(separator: "/", maxSplits: 2)
+        if parts.count > 1, parts[0] == "Volumes" {
+            let share = "/Volumes/\(parts[1])"
+            // Sonst landeten Dateien in einem leeren Ordner, den ein getrenntes Laufwerk hinterlassen hat.
+            guard files.volume(of: share) == share else { throw Halt(stop: .connectionLost) }
+        }
+        var folder = Path.parent(path)
+        while true {
+            if let volume = files.volume(of: folder) { return volume }
+            if folder == "/" { return nil }
+            folder = Path.parent(folder)
+        }
+    }
+
     /// Unterscheidet einen Fehler bei einer Datei von einem verschwundenen Laufwerk.
-    private func problem(_ error: FileError, volume: String) throws -> RenameProblem {
-        if error == .connectionLost || !files.isConnected(volume: volume) { throw Halt(stop: .connectionLost) }
+    private func problem(_ error: FileError, volume: String...) throws -> RenameProblem {
+        if error == .connectionLost || !volume.allSatisfy(files.isConnected) { throw Halt(stop: .connectionLost) }
         return .file(error)
     }
 

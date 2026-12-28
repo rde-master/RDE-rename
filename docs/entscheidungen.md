@@ -50,3 +50,10 @@
 | 28.12.2026 | Das App-Symbol liegt als `App/AppIcon.icon` (Icon Composer) aus Vektorebenen vor | macOS leitet daraus Hell, Dunkel und Getönt selbst ab |
 | 28.12.2026 | Poster lädt die App direkt vom Bilddienst des Anbieters und hält höchstens 400 im Speicher | Sie erscheinen nur bei Dateien mit Treffer; ohne Bild gibt es einen Farbverlauf je Titel |
 | 28.12.2026 | Version 1.0.0 wurde mit `scripts/release.sh --version 1.0.0` gesetzt | Aus den Commits ergibt sich unter 1.0.0 nur eine Nebenversion |
+| 28.12.2026 | Verschieben auf ein anderes Laufwerk: Kopie unter Zwischennamen im Zielordner, beide Dateien am Zwischenspeicher vorbei neu lesen und vergleichen, exklusiv umbenennen, dann das Original löschen | Das Original verschwindet nie vor einer geprüften Kopie an ihrem Platz |
+| 28.12.2026 | Liegen nach einem Absturz Original und Kopie nebeneinander, bleibt das Original und die eigene Kopie wird entfernt | So ist der Ausgangszustand eindeutig; die Datei lässt sich einfach erneut verschieben |
+| 28.12.2026 | Der Verlauf speichert zusätzlich das Laufwerk des Ziels; ältere Verläufe bekommen die Spalte beim Öffnen | Nach einem Abbruch müssen beide Laufwerke da sein, bevor die App etwas klärt |
+| 28.12.2026 | Unter `/Volumes` prüft die App vor jedem Anlegen, ob das Laufwerk wirklich verbunden ist | Sonst entstünden Ordner auf dem Mac, wenn das NAS getrennt ist |
+| 28.12.2026 | In der Ablage behalten Staffelordner ihren Namen, auch `Staffel 1` | Verschieben soll die vorhandene Sammlung nicht verändern |
+| 28.12.2026 | Passen mehrere Serienordner, gewinnt der mit dem richtigen Jahr | `Dark (2017)` ist eindeutiger als `Dark` |
+| 28.12.2026 | Ein Haken von vorher bestätigt keinen neuen Serienordner | Der Nutzer hat den Ordner da noch nicht gesehen |

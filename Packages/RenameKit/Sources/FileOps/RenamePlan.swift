@@ -29,6 +29,17 @@ public struct RenameRequest: Equatable, Sendable {
     }
 }
 
+/// Ablageordner für „Umbenennen und verschieben“.
+public struct Destinations: Equatable, Sendable {
+    public var movies: String?
+    public var series: String?
+
+    public init(movies: String?, series: String?) {
+        self.movies = movies
+        self.series = series
+    }
+}
+
 /// Was mit jeder Datei und jedem Staffelordner geschehen soll.
 public struct RenamePlan: Equatable, Sendable {
     public enum Conflict: Equatable, Sendable {
@@ -36,6 +47,28 @@ public struct RenamePlan: Equatable, Sendable {
         case targetExists
         /// Mehrere Dateien der Liste bekämen denselben Namen.
         case sameTarget
+        /// Für diese Art ist kein Ablageordner festgelegt.
+        case noDestination
+        /// Der Ablageordner ist gerade nicht erreichbar.
+        case destinationUnavailable
+    }
+
+    /// Wohin eine Datei verschoben wird, für die Anzeige.
+    public struct Destination: Equatable, Sendable {
+        public enum Kind: Equatable, Sendable {
+            case movies
+            /// Serie und Staffel sind schon da.
+            case knownSeason
+            case newSeason
+            /// Muss der Nutzer bestätigen.
+            case newSeries
+        }
+
+        public var kind: Kind
+        /// Ordnernamen ab dem Ablageordner, beginnend mit dessen Namen.
+        public var folders: [String]
+        /// Liegt auf einem anderen Laufwerk, wird also kopiert und geprüft.
+        public var isCopy = false
     }
 
     public enum Hint: Equatable, Sendable {
@@ -54,6 +87,8 @@ public struct RenamePlan: Equatable, Sendable {
         public var hints: [Hint] = []
         /// Name und Ordner stimmen schon, gegebenenfalls nach dem Umbenennen des Ordners.
         public var isUnchanged = false
+        /// Nur beim Verschieben in einen Ablageordner.
+        public var destination: Destination?
         /// Die Datei wechselt den Ordner.
         public var changesFolder = false
     }

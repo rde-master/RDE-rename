@@ -36,12 +36,27 @@ struct MediaItem: Identifiable, Sendable {
     /// Berücksichtigt auch den Ordner: Ein richtiger Name am falschen Ort ist noch nicht korrekt.
     var status: Proposal.Status? {
         guard let status = proposal?.status else { return nil }
+        // Eine Serie, die es in der Ablage noch nicht gibt, soll der Nutzer bestätigen.
+        if needsNewSeries && (status == .alreadyCorrect || status == .certain) { return .uncertain }
         return status == .alreadyCorrect && plan?.isUnchanged == false ? .certain : status
     }
 
+    var needsNewSeries: Bool { plan?.destination?.kind == .newSeries }
+
     /// Nur grüne und gelbe Zeilen ohne Konflikt lassen sich auswählen.
     var isSelectable: Bool { (status == .certain || status == .uncertain) && conflict == nil && plan != nil }
-    var isSelected: Bool { isSelectable && (choice ?? (status == .certain)) }
+    var isSelected: Bool {
+        isSelectable && (choice ?? (status == .certain)) && (!needsNewSeries || confirmedFolders == plan?.destination?.folders)
+    }
+
+    /// Neue Serienordner, die der Nutzer bestätigt hat. Ein früher gesetzter Haken oder ein
+    /// selbst gewählter Treffer reicht nicht, weil er den Ordner dabei nicht gesehen hat.
+    private var confirmedFolders: [String]?
+
+    mutating func select(_ isSelected: Bool) {
+        choice = isSelected
+        confirmedFolders = isSelected && needsNewSeries ? plan?.destination?.folders : nil
+    }
 
     var request: RenameRequest? {
         guard let proposal, let newName = proposal.newName, let chosen = proposal.chosen else { return nil }
@@ -82,6 +97,10 @@ final class MediaLibrary {
     /// Vorgeschlagene Ordnerumbenennungen als eigene Zeilen.
     private(set) var plan = RenamePlan()
     private(set) var usesSeriesFolders = UserDefaults.standard.bool(forKey: "seriesFolders")
+    /// Verschiebt beim Umbenennen in die Ablageordner aus den Einstellungen.
+    private(set) var movesFiles = UserDefaults.standard.bool(forKey: "movesFiles")
+    private(set) var movieFolder = UserDefaults.standard.string(forKey: "movieFolder")
+    private(set) var seriesFolder = UserDefaults.standard.string(forKey: "seriesFolder")
     /// Fortschritt des laufenden Umbenennens oder Rückgängigmachens.
     private(set) var progress: Progress?
     /// Unterbrochener Durchgang zum Fortsetzen.
@@ -93,6 +112,14 @@ final class MediaLibrary {
         var title: String
         var done = 0
         var total: Int
+        /// Anteil der Datei, die gerade auf ein anderes Laufwerk kopiert wird.
+        var share = 0.0
+
+        var value: Double { min(Double(done) + share, Double(total)) }
+        var text: String {
+            let count = "\(title): \(done) von \(total)"
+            return share > 0 && share < 1 ? "\(count), nächste \(Int(share * 100)) %" : count
+        }
     }
 
     struct Paused {
@@ -181,7 +208,7 @@ final class MediaLibrary {
     }
 
     func setSelected(_ isSelected: Bool, for id: MediaItem.ID) {
-        update(id) { $0.choice = isSelected }
+        update(id) { $0.select(isSelected) }
     }
 
     func setSelected(_ isSelected: Bool, folder: RenamePlan.Folder) {
@@ -191,12 +218,36 @@ final class MediaLibrary {
 
     func setSeriesFolders(_ isOn: Bool) {
         usesSeriesFolders = isOn
-        UserDefaults.standard.set(isOn, forKey: "seriesFolders")
+        store(isOn, "seriesFolders")
         schedulePlan(delay: .zero)
     }
 
+    func setMovesFiles(_ isOn: Bool) {
+        movesFiles = isOn
+        store(isOn, "movesFiles")
+        refresh()
+    }
+
+    func setMovieFolder(_ path: String?) {
+        movieFolder = path
+        store(path, "movieFolder")
+        refresh()
+    }
+
+    func setSeriesFolder(_ path: String?) {
+        seriesFolder = path
+        store(path, "seriesFolder")
+        refresh()
+    }
+
+    /// Oberflächentests ändern nie die Einstellungen des Nutzers.
+    private func store(_ value: Any?, _ key: String) {
+        guard !AppInfo.isUITest else { return }
+        UserDefaults.standard.set(value, forKey: key)
+    }
+
     func selectUncertain() {
-        for index in items.indices where items[index].status == .uncertain { items[index].choice = true }
+        for index in items.indices where items[index].status == .uncertain { items[index].select(true) }
     }
 
     func choose(_ title: TitleDetails, for id: MediaItem.ID) {
@@ -276,6 +327,27 @@ final class MediaLibrary {
         return counts
     }
 
+    struct DestinationCounts {
+        var movies = 0, episodes = 0, newSeries = 0
+        var movieFolderMissing = false, seriesFolderMissing = false
+    }
+
+    /// Wie viele Dateien in welche Ablage kommen, einschließlich noch nicht ausgewählter.
+    var destinationCounts: DestinationCounts {
+        var counts = DestinationCounts()
+        for item in items {
+            guard let plan = item.plan else { continue }
+            let isMovie = item.episodeName == nil
+            if plan.conflict == .destinationUnavailable {
+                if isMovie { counts.movieFolderMissing = true } else { counts.seriesFolderMissing = true }
+            }
+            guard plan.conflict == nil, !plan.isUnchanged, let destination = plan.destination else { continue }
+            if isMovie { counts.movies += 1 } else { counts.episodes += 1 }
+            if destination.kind == .newSeries { counts.newSeries += 1 }
+        }
+        return counts
+    }
+
     /// Anteil der fertig gesuchten Dateien, solange noch eingelesen wird.
     var readShare: Double? {
         guard isWorking, !items.isEmpty else { return nil }
@@ -309,7 +381,8 @@ final class MediaLibrary {
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
             isPlanning = true
-            let result = await planner.plan(storage.compactMap(\.request), seriesFolders: usesSeriesFolders, folderChoices: folderChoices)
+            let result = await planner.plan(storage.compactMap(\.request), seriesFolders: usesSeriesFolders, folderChoices: folderChoices,
+                                            destinations: movesFiles ? Destinations(movies: movieFolder, series: seriesFolder) : nil)
             guard !Task.isCancelled else { return }
             isPlanning = false
             planIsPending = false
@@ -348,17 +421,26 @@ final class MediaLibrary {
         notice = nil
         paused = nil
         for index in items.indices { items[index].renameProblem = nil }
-        progress = Progress(title: "Wird umbenannt", done: alreadyDone, total: alreadyDone + steps.count)
+        let moves = movesFiles
+        progress = Progress(title: moves ? "Wird verschoben" : "Wird umbenannt", done: alreadyDone, total: alreadyDone + steps.count)
         renaming = Task {
-            let report = await renamer.rename(steps, continuing: run) { count in
-                Task { @MainActor in self.progress?.done = alreadyDone + count }
-            }
+            // Große Dateien brauchen auf dem Weg zum NAS Minuten; der Mac soll dabei nicht einschlafen.
+            let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Dateien verschieben")
+            defer { ProcessInfo.processInfo.endActivity(activity) }
+            let report = await renamer.rename(steps, continuing: run, progress: { count in
+                Task { @MainActor in
+                    self.progress?.done = alreadyDone + count
+                    self.progress?.share = 0
+                }
+            }, copying: { share in
+                Task { @MainActor in self.progress?.share = share }
+            })
             apply(report)
             let done = alreadyDone + report.renamed.count + report.failed.count
             if let stop = report.stop {
                 paused = Paused(run: report.run, steps: report.remaining, stop: stop, done: done)
             } else {
-                notice = Notice(text: Self.summary(report), isGood: report.failed.isEmpty)
+                notice = Notice(text: Self.summary(report, moved: moves), isGood: report.failed.isEmpty)
             }
             progress = nil
             refresh()
@@ -402,17 +484,20 @@ final class MediaLibrary {
         indexByURL = Dictionary(items.enumerated().map { ($1.url, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
-    private func refresh() {
+    /// Liest die Ordner neu ein, etwa weil ein Laufwerk dazukam.
+    func refresh() {
+        // Der bisherige Plan gilt ab sofort nicht mehr.
+        isPlanned = false
         Task {
             await planner.forget()
             schedulePlan(delay: .zero)
         }
     }
 
-    private static func summary(_ report: RenameReport) -> String {
+    private static func summary(_ report: RenameReport, moved: Bool) -> String {
         let files = report.renamed.count { $0.kind == .file }
         let folders = report.renamed.count { $0.kind == .folder }
-        let done = report.renamed.isEmpty ? "Nichts umbenannt." : "\(countText(files: files, folders: folders)) umbenannt."
+        let done = report.renamed.isEmpty ? "Nichts umbenannt." : "\(countText(files: files, folders: folders)) \(moved ? "umbenannt und verschoben" : "umbenannt")."
         return report.failed.isEmpty ? done : "\(done) \(report.failed.count) fehlgeschlagen, siehe Liste."
     }
 
@@ -442,7 +527,9 @@ final class MediaLibrary {
 
     func undo(run: HistoryRun) {
         undo(total: run.entries.count { $0.state == .done && $0.kind != .createFolder }) { renamer, progress in
-            await renamer.undo(run: run.id, progress: progress)
+            await renamer.undo(run: run.id, progress: progress, copying: { share in
+                Task { @MainActor in self.progress?.share = share }
+            })
         }
     }
 
@@ -455,8 +542,13 @@ final class MediaLibrary {
         notice = nil
         progress = Progress(title: "Wird rückgängig gemacht", total: total)
         renaming = Task {
+            let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Dateien zurückverschieben")
+            defer { ProcessInfo.processInfo.endActivity(activity) }
             let report = await action(renamer) { count in
-                Task { @MainActor in self.progress?.done = count }
+                Task { @MainActor in
+                    self.progress?.done = count
+                    self.progress?.share = 0
+                }
             }
             notice = Self.notice(for: report)
             progress = nil

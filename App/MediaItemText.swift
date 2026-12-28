@@ -54,6 +54,7 @@ extension MediaItem {
         case .ready(let proposal):
             if case .unknown(let reason) = parsed { return reason.text }
             let texts = [conflict?.text, renameProblem?.text].compactMap { $0 }
+                + (needsNewSeries && conflict == nil ? ["Bitte bestätigen."] : [])
                 + proposal.notes.map(\.text) + (plan?.hints ?? []).map(\.text)
             return texts.isEmpty ? nil : texts.joined(separator: " ")
         }
@@ -61,7 +62,7 @@ extension MediaItem {
 
     /// Neuer Name, bei einem Ordnerwechsel mit dem Weg ab dem gemeinsamen Ordner.
     var newNameText: String? {
-        guard let plan, plan.changesFolder else { return proposal?.newName }
+        guard let plan, plan.changesFolder, plan.destination == nil else { return proposal?.newName }
         let old = plan.path.split(separator: "/").dropLast()
         let new = plan.target.split(separator: "/")
         let common = zip(old, new).prefix { $0 == $1 }.count
@@ -137,6 +138,8 @@ extension RenamePlan.Conflict {
     var text: String {
         switch self {
         case .targetExists: "Diesen Namen gibt es dort schon."
+        case .noDestination: "Dafür ist noch kein Ablageordner festgelegt."
+        case .destinationUnavailable: "Der Ablageordner ist gerade nicht erreichbar."
         case .sameTarget: "Mehrere Dateien bekämen denselben Namen."
         }
     }
@@ -176,6 +179,9 @@ extension RenameProblem {
             case .differentVolume: "Das Ziel liegt auf einem anderen Laufwerk."
             case .denied: "Keine Berechtigung."
             case .nameTooLong: "Der Name ist zu lang."
+            case .noSpace: "Auf dem Ziellaufwerk ist nicht genug Platz."
+            case .copyDiffers: "Die Kopie stimmte nicht mit dem Original überein. Das Original ist unverändert."
+            case .cancelled: "Angehalten."
             case .connectionLost: "Das Laufwerk ist nicht mehr erreichbar."
             case .other(let code): "Fehler \(code): \(String(cString: strerror(code)))"
             }

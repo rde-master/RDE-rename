@@ -11,6 +11,7 @@ Native Mac-App, die Film- und Seriendateien anhand kostenloser Online-Datenbanke
 
 - **Filme:** `Dune (2021) [2160p, 6ch].mkv`, mit Auflösung und Tonkanälen aus der Datei
 - **Serien:** `Dark - S01E02 - Lügen.mkv`, auf Wunsch in `Dark/Season 1`
+- **Verschieben:** Auf Wunsch kommen Filme und Folgen gleich in deine Ablageordner, Folgen in den Ordner ihrer Serie und Staffel.
 - **Vorschau zuerst:** Umbenannt wird erst nach deiner Bestätigung. Jeder Durchgang lässt sich im Verlauf rückgängig machen.
 - **Quellen:** TMDB, ersatzweise TVmaze und OMDb
 
@@ -55,6 +56,21 @@ Der Assistent lässt sich über **Hilfe → Einrichtungsassistent** wieder öffn
 | ⌘F | Markierte Zeile manuell suchen |
 | ⌘↩ | Ausgewählte Dateien umbenennen |
 | ⌘Z | Letzten Durchgang rückgängig machen, mit Rückfrage |
+
+### Umbenennen und verschieben
+
+1. In den **Einstellungen** unter „Ablageordner“ je einen Ordner für Filme und Serien wählen.
+2. Im Hauptfenster **Verschieben** einschalten. Jede Zeile zeigt dann ihr Ziel.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/ablage-dunkel.png">
+  <img src="docs/bilder/ablage-hell.png" alt="Vorschau mit Zielordner je Datei: vorhandene Staffel, neue Staffel und neue Serie">
+</picture>
+
+- Filme landen direkt im Filmordner, Folgen in der vorhandenen Serie und Staffel. Eine fehlende Staffel legt die App an.
+- Neue Serien sind gelb und werden erst angelegt, wenn du sie auswählst.
+- Liegt die Ablage auf einem anderen Laufwerk, kopiert die App, vergleicht die Kopie vollständig und löscht erst dann das Original.
+- Untertitel, andere Begleitdateien und der alte Ordner bleiben, wo sie sind.
 
 ## Updates
 

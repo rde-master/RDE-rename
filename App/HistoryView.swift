@@ -26,7 +26,7 @@ struct HistoryView: View {
         }
         .safeAreaInset(edge: .bottom) {
             if let progress = library.progress {
-                Text("\(progress.title): \(progress.done) von \(progress.total)").padding(8)
+                Text(progress.text).padding(8)
             } else if let notice = library.notice {
                 Label(notice.text, systemImage: notice.isGood ? "checkmark.circle.fill" : "exclamationmark.triangle.fill").padding(8)
             }
@@ -111,7 +111,7 @@ private extension HistoryEntry {
     var stateText: String {
         switch state {
         case .pending, .undoing: "Ungeklärt"
-        case .done: kind == .createFolder ? "Angelegt" : "Umbenannt"
+        case .done: kind == .createFolder ? "Angelegt" : changesFolder ? "Verschoben" : "Umbenannt"
         case .failed: "Fehlgeschlagen"
         case .undone: "Rückgängig gemacht"
         }
