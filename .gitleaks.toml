@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Öffentlicher Sparkle-Schlüssel, darf und muss im Code stehen"
+regexTarget = "line"
+regexes = ['''SUPublicEDKey: xRmCvMmJlyJYcUUV/v57zb0MkYAX\+UKCkQnUyNzOg54=''']

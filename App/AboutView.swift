@@ -1,0 +1,32 @@
+import SwiftUI
+
+struct AboutView: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(nsImage: NSApplication.shared.applicationIconImage)
+                .resizable()
+                .frame(width: 96, height: 96)
+                .accessibilityHidden(true)
+            Text("RDE-rename").font(.title.bold())
+            Text(AppInfo.versionText)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+                .accessibilityIdentifier("versionText")
+            Text("Benennt Film- und Seriendateien einheitlich um.")
+            Button("Versionsverlauf") { openWindow(id: WindowID.changelog) }
+            Divider()
+            VStack(spacing: 4) {
+                Link("Quelltext auf GitHub (MIT-Lizenz)",
+                     destination: URL(string: "https://github.com/rde-master/RDE-rename")!)
+                Link("Updates mit Sparkle (MIT-Lizenz)",
+                     destination: URL(string: "https://sparkle-project.org")!)
+            }
+            .font(.callout)
+        }
+        .multilineTextAlignment(.center)
+        .padding(24)
+        .frame(width: 360)
+    }
+}
