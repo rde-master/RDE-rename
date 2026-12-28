@@ -36,3 +36,4 @@
 | 28.12.2026 | Als „dieselbe Datei“ gilt gleiche Größe und ein Änderungsdatum mit höchstens zwei Sekunden Abweichung | Manche Freigaben runden das Datum |
 | 28.12.2026 | Bleibt in einem angelegten Ordner etwas liegen, auch `.DS_Store` oder `@eaDir`, bleibt der Ordner stehen | Die App löscht nie Dateien |
 | 28.12.2026 | Der Test für den Verbindungsabbruch trennt ein Laufwerksabbild | Kommt dem NAS näher als ein nachgebauter Fehler |
+| 28.12.2026 | Der Verlauf nutzt keine `DisclosureGroup` | Knöpfe in deren Titel sind für VoiceOver und Oberflächentests nicht erreichbar |

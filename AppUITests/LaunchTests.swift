@@ -73,7 +73,7 @@ final class LaunchTests: XCTestCase {
         app.toolbars.buttons["Verlauf"].firstMatch.click()
         let history = app.windows["Verlauf"]
         XCTAssertTrue(history.waitForExistence(timeout: 10))
-        history.disclosureTriangles.firstMatch.click()
+        history.buttons["Einzelheiten anzeigen"].firstMatch.click()
         let shot = XCTAttachment(screenshot: history.screenshot())
         shot.name = "Verlauf"
         shot.lifetime = .keepAlways

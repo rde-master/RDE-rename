@@ -11,19 +11,14 @@ struct HistoryView: View {
             if library.history.isEmpty {
                 ContentUnavailableView("Noch nichts umbenannt", systemImage: "clock")
             } else {
-                List(library.history) { run in
-                    DisclosureGroup(isExpanded: Binding(
-                        get: { expanded.contains(run.id) },
-                        set: { if $0 { expanded.insert(run.id) } else { expanded.remove(run.id) } }
-                    )) {
-                        ForEach(run.entries) { entry in EntryRow(entry: entry, library: library) }
-                    } label: {
-                        HStack {
-                            Text(run.date, format: .dateTime.day().month().year().hour().minute())
-                            Text(run.title).foregroundStyle(.secondary)
-                            Spacer()
-                            Button("Rückgängig …") { runToUndo = run }
-                                .disabled(!run.canUndo || !library.canUndo)
+                List {
+                    ForEach(library.history) { run in
+                        // Kein DisclosureGroup: Knöpfe in dessen Titel sind für VoiceOver nicht erreichbar.
+                        header(run)
+                        if expanded.contains(run.id) {
+                            ForEach(run.entries) { entry in
+                                EntryRow(entry: entry, library: library).padding(.leading, 20)
+                            }
                         }
                     }
                 }
@@ -44,7 +39,25 @@ struct HistoryView: View {
             Button("Rückgängig machen") { library.undo(run: run) }
             Button("Abbrechen", role: .cancel) {}
         } message: { run in
-            Text("\(run.title) bekommen ihren alten Namen zurück.")
+            Text("Alte Namen wiederherstellen: \(run.title).")
+        }
+    }
+
+    private func header(_ run: HistoryRun) -> some View {
+        let isExpanded = expanded.contains(run.id)
+        return HStack {
+            Button(isExpanded ? "Einzelheiten ausblenden" : "Einzelheiten anzeigen",
+                   systemImage: isExpanded ? "chevron.down" : "chevron.right") {
+                if isExpanded { expanded.remove(run.id) } else { expanded.insert(run.id) }
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .frame(width: 14)
+            Text(run.date, format: .dateTime.day().month().year().hour().minute())
+            Text(run.title).foregroundStyle(.secondary)
+            Spacer()
+            Button("Rückgängig …") { runToUndo = run }
+                .disabled(!run.canUndo || !library.canUndo)
         }
     }
 }

@@ -56,7 +56,7 @@ struct MainView: View {
             Button("Rückgängig machen") { library.undo(run: run) }
             Button("Abbrechen", role: .cancel) {}
         } message: { run in
-            Text("\(run.title) bekommen ihren alten Namen zurück.")
+            Text("Alte Namen wiederherstellen: \(run.title).")
         }
         .onChange(of: library.services.revision) { library.retry() }
         .alert("RDE-rename in den Ordner „Programme“ bewegen", isPresented: $showsLocationHint) {
