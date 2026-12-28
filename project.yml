@@ -1,0 +1,72 @@
+name: RDE-rename
+options:
+  bundleIdPrefix: de.rde-master
+  developmentLanguage: de
+  deploymentTarget:
+    macOS: "27.0"
+packages:
+  RenameKit:
+    path: Packages/RenameKit
+  UpdateKit:
+    path: Packages/UpdateKit
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    ARCHS: arm64
+    MARKETING_VERSION: "0.0.0"
+    CURRENT_PROJECT_VERSION: "0"
+    ENABLE_HARDENED_RUNTIME: NO
+    ENABLE_APP_SANDBOX: NO
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEVELOPMENT_TEAM: ""
+targets:
+  RDE-rename:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+      - path: CHANGELOG.md
+        buildPhase: resources
+    dependencies:
+      - package: RenameKit
+        product: Changelog
+      - package: UpdateKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.rde-master.RDE-rename
+        PRODUCT_MODULE_NAME: RDERename
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: build/Info.plist
+      properties:
+        CFBundleDisplayName: RDE-rename
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: de
+        CFBundleLocalizations: [de]
+        LSApplicationCategoryType: public.app-category.utilities
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSHumanReadableCopyright: "© 2026 rde-master, MIT-Lizenz"
+        SUFeedURL: https://github.com/rde-master/RDE-rename/releases/latest/download/appcast.xml
+        SUPublicEDKey: xRmCvMmJlyJYcUUV/v57zb0MkYAX+UKCkQnUyNzOg54=
+        SUEnableAutomaticChecks: true
+        SUScheduledCheckInterval: 86400
+  RDE-renameUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [AppUITests]
+    dependencies:
+      - target: RDE-rename
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.rde-master.RDE-renameUITests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  RDE-rename:
+    build:
+      targets:
+        RDE-rename: all
+        RDE-renameUITests: [test]
+    test:
+      targets: [RDE-renameUITests]

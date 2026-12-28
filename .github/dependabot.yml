@@ -1,0 +1,10 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    commit-message: { prefix: ci }
+  - package-ecosystem: swift
+    directories: [/Packages/RenameKit, /Packages/UpdateKit]
+    schedule: { interval: weekly }
+    commit-message: { prefix: chore }
