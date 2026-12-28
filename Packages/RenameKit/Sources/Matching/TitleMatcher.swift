@@ -5,6 +5,8 @@ import Providers
 struct TitleMatch: Equatable, Sendable {
     /// Genau ein Titel passt exakt (Stufe 1).
     var isCertain: Bool
+    /// Mehrere Titel passen exakt. Ein anderer Anbieter kann das nicht entscheiden.
+    var isAmbiguous = false
     /// Bester Treffer zuerst, danach höchstens fünf Alternativen.
     var candidates: [TitleDetails]
 }
@@ -42,10 +44,12 @@ struct TitleMatcher: Sendable {
         // Alternative Titel stehen nur in den Einzelheiten.
         let order = ranked(found).sorted { exact.contains($0) && !exact.contains($1) }
         let loaded = try await load(Array(order.prefix(Scoring.detailedCandidates)))
+        var isAmbiguous = exact.count > 1
         if exact.isEmpty {
             let matching = loaded.filter { candidate in
                 readings.contains { isExact(allTitles(candidate), candidate.year, $0) }
             }
+            isAmbiguous = matching.count > 1
             if matching.count == 1, let match = matching.first {
                 return TitleMatch(isCertain: true, candidates: [match] + loaded.filter { $0.id != match.id })
             }
@@ -58,7 +62,7 @@ struct TitleMatcher: Sendable {
             }.max() ?? 0)
         }.enumerated().sorted { ($0.element.1, $1.offset) > ($1.element.1, $0.offset) }.map(\.element)
         guard let best = scored.first, best.1 >= Scoring.minimumScore else { return nil }
-        return TitleMatch(isCertain: false, candidates: scored.map(\.0))
+        return TitleMatch(isCertain: false, isAmbiguous: isAmbiguous, candidates: scored.map(\.0))
     }
 
     private func isExact(_ titles: [String], _ year: Int?, _ reading: Reading) -> Bool {

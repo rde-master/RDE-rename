@@ -86,4 +86,43 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(undone.waitForExistence(timeout: 10))
         XCTAssertEqual(try tree(), before)
     }
+
+    func testManuelleSucheFuerGanzeSerie() throws {
+        continueAfterFailure = false
+        let folder = FileManager.default.temporaryDirectory.appending(path: "rde-ui-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for name in ["Winden S01E01.mkv", "Winden S01E02.mkv"] { try Data("x".utf8).write(to: folder.appending(path: name)) }
+
+        let app = XCUIApplication()
+        app.launchArguments = ["-UITest", "YES", "-UITestDemo", "YES", "-seriesFolders", "NO", "-UITestOpen", folder.path]
+        app.launch()
+        let open = app.buttons["Winden S01E01.mkv manuell suchen"]
+        XCTAssertTrue(open.waitForExistence(timeout: 20))
+        open.click()
+        let query = app.textFields["manualQuery"]
+        XCTAssertTrue(query.waitForExistence(timeout: 10))
+        query.click()
+        query.typeKey("a", modifierFlags: .command)
+        query.typeText("Dark\r")
+        let result = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Dark (2017)", "Dark (2017)")).firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        result.click()
+        let all = app.checkBoxes["Für alle 2 Dateien von „Winden“ übernehmen und merken"]
+        XCTAssertTrue(all.waitForExistence(timeout: 10))
+        all.click()
+        let apply = app.buttons["manualApply"]
+        expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: apply)
+        waitForExpectations(timeout: 10)
+        let shot = XCTAttachment(screenshot: app.windows["RDE-rename"].screenshot())
+        shot.name = "Suche"
+        shot.lifetime = .keepAlways
+        add(shot)
+        apply.click()
+        for name in ["Dark - S01E01 - Geheimnisse.mkv", "Dark - S01E02 - Lügen.mkv"] {
+            let match = app.staticTexts.matching(NSPredicate(format: "value == %@", name)).firstMatch
+            XCTAssertTrue(match.waitForExistence(timeout: 10), name)
+        }
+        XCTAssertTrue(app.buttons["2 Dateien umbenennen"].waitForExistence(timeout: 10))
+    }
 }

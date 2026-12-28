@@ -103,7 +103,7 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
             try await TMDB(token: " ", transport: StubTransport([]), cache: nil).checkToken()
         }
         await #expect(throws: ProviderError.unavailable(.tmdb)) {
-            try await tmdb(StubTransport([("/search", 200, "kein JSON")])).searchSeries("x", page: 1)
+            try await tmdb(StubTransport([("/search", 200, "kein JSON")])).searchSeries("x", year: nil, page: 1)
         }
     }
 
@@ -112,15 +112,15 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
         defer { try? FileManager.default.removeItem(at: url) }
         let transport = StubTransport([("/search/tv", 200, #"{"page":1,"total_pages":1,"results":[]}"#)])
         let cache = try ResponseCache(url: url)
-        async let first = tmdb(transport, cache: cache).searchSeries("Dark", page: 1)
+        async let first = tmdb(transport, cache: cache).searchSeries("Dark", year: nil, page: 1)
         _ = try await first
-        _ = try await tmdb(transport, cache: cache).searchSeries("Dark", page: 1)
+        _ = try await tmdb(transport, cache: cache).searchSeries("Dark", year: nil, page: 1)
         #expect(transport.count == 1)
         let later = try ResponseCache(url: url, now: { .now.addingTimeInterval(31 * 24 * 3600) })
-        _ = try await tmdb(transport, cache: later).searchSeries("Dark", page: 1)
+        _ = try await tmdb(transport, cache: later).searchSeries("Dark", year: nil, page: 1)
         #expect(transport.count == 2)
         try await later.clear()
-        _ = try await tmdb(transport, cache: later).searchSeries("Dark", page: 1)
+        _ = try await tmdb(transport, cache: later).searchSeries("Dark", year: nil, page: 1)
         #expect(transport.count == 3)
         #expect(!(try Data(contentsOf: url)).contains(Data("geheim".utf8)))
     }
@@ -129,7 +129,7 @@ final class StubTransport: HTTPTransport, @unchecked Sendable {
         let transport = StubTransport([("/search/tv", 200, #"{"page":1,"total_pages":1,"results":[]}"#)])
         let provider = tmdb(transport)
         try await withThrowingTaskGroup(of: Void.self) { group in
-            for _ in 0..<20 { group.addTask { _ = try await provider.searchSeries("Dark", page: 1) } }
+            for _ in 0..<20 { group.addTask { _ = try await provider.searchSeries("Dark", year: nil, page: 1) } }
             try await group.waitForAll()
         }
         #expect(transport.count < 20)

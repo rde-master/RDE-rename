@@ -37,3 +37,10 @@
 | 28.12.2026 | Bleibt in einem angelegten Ordner etwas liegen, auch `.DS_Store` oder `@eaDir`, bleibt der Ordner stehen | Die App löscht nie Dateien |
 | 28.12.2026 | Der Test für den Verbindungsabbruch trennt ein Laufwerksabbild | Kommt dem NAS näher als ein nachgebauter Fehler |
 | 28.12.2026 | Der Verlauf nutzt keine `DisclosureGroup` | Knöpfe in deren Titel sind für VoiceOver und Oberflächentests nicht erreichbar |
+| 28.12.2026 | Ersatzanbieter werden nur gefragt, wenn TMDB nichts oder nur Ähnliches findet, nicht bei mehreren gleichnamigen Titeln | Ein Anbieter, der davon nur einen kennt, sähe fälschlich sicher aus |
+| 28.12.2026 | Springt ein Ersatz ein, weil TMDB nicht antwortet, ist die Zeile gelb statt grün | Sonst würden bei einer TMDB-Störung viele Dateien unbemerkt englisch benannt |
+| 28.12.2026 | Ein selbst gewählter Treffer von TVmaze oder OMDb wird nicht gegen TMDB getauscht | Der Nutzer hat sich bewusst für ihn entschieden |
+| 28.12.2026 | Bonusfolgen von TVmaze werden nicht benutzt | TVmaze gibt ihnen keine Folgennummer |
+| 28.12.2026 | OMDb: Der Tageszähler liegt in der Cache-Datenbank und bleibt beim Leeren erhalten | Das Limit gilt auch nach einem Neustart |
+| 28.12.2026 | Eine reine Zahl in der manuellen Suche zeigt Titel und zusätzlich den Eintrag mit dieser TMDB-Nummer | „1917“ kann beides sein |
+| 28.12.2026 | Gemerkte Serien haben eine eigene Datenbank und gelten je Seriennamen samt Jahr | Cache leeren darf sie nicht löschen |

@@ -5,23 +5,29 @@ import Foundation
 
 /// Nachgebauter Anbieter mit eigenen Nummern. Sucht wie TMDB über Wortteile in
 /// deutschem Titel, Originaltitel und alternativen Titeln.
-struct Catalog: MovieProvider, SeriesProvider {
+struct Catalog: MovieProvider, SeriesProvider, IMDbFinder {
     static let pageSize = 20
+    let provider: ProviderID
     let entries: [TitleDetails]
+    /// Antwortet auf alles mit diesem Fehler.
+    var problem: ProviderError?
     var seasons: [String: [EpisodeInfo]] = [:]
 
-    init(_ lines: String) {
-        // Deutscher Titel | Originaltitel | Jahr | Minuten | alternative Titel mit ;
+    init(_ lines: String, provider: ProviderID = .tmdb) {
+        self.provider = provider
+        // Deutscher Titel | Originaltitel | Jahr | Minuten | alternative Titel mit ; | IMDb-Nummer
         entries = lines.split(separator: "\n").enumerated().map { index, line in
             let parts = line.split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
-            return TitleDetails(provider: .tmdb, id: "\(index + 1)", germanTitle: parts[0].isEmpty ? nil : parts[0],
+            return TitleDetails(provider: provider, id: "\(index + 1)", germanTitle: parts[0].isEmpty ? nil : parts[0],
                                 originalTitle: parts[1].isEmpty ? parts[0] : parts[1],
                                 alternativeTitles: parts.count > 4 ? parts[4].split(separator: ";").map(String.init) : [],
-                                year: Int(parts[2]), runtimeMinutes: parts.count > 3 ? Int(parts[3]) : nil)
+                                year: Int(parts[2]), runtimeMinutes: parts.count > 3 ? Int(parts[3]) : nil,
+                                imdbID: parts.count > 5 ? parts[5] : nil)
         }
     }
 
-    private func search(_ query: String, year: Int?, page: Int) -> SearchPage {
+    private func search(_ query: String, year: Int?, page: Int) throws -> SearchPage {
+        if let problem { throw problem }
         let wanted = TitleComparison.words(query)
         let hits = entries.compactMap { entry -> (TitleDetails, Double)? in
             guard year == nil || entry.year == year else { return nil }
@@ -37,20 +43,29 @@ struct Catalog: MovieProvider, SeriesProvider {
         let start = min((page - 1) * Self.pageSize, hits.count)
         let slice = hits[start..<min(start + Self.pageSize, hits.count)]
         return SearchPage(results: slice.map {
-            TitleSummary(provider: .tmdb, id: $0.id, title: $0.displayTitle, originalTitle: $0.originalTitle, year: $0.year)
+            TitleSummary(provider: provider, id: $0.id, title: $0.displayTitle, originalTitle: $0.originalTitle, year: $0.year)
         }, hasMore: start + Self.pageSize < hits.count)
     }
 
     private func entry(_ id: String) throws -> TitleDetails {
+        if let problem { throw problem }
         guard let entry = entries.first(where: { $0.id == id }) else { throw ProviderError.notFound }
         return entry
     }
 
-    func searchMovies(_ query: String, year: Int?, page: Int) async throws -> SearchPage { search(query, year: year, page: page) }
+    func searchMovies(_ query: String, year: Int?, page: Int) async throws -> SearchPage { try search(query, year: year, page: page) }
     func movie(id: String) async throws -> TitleDetails { try entry(id) }
-    func searchSeries(_ query: String, page: Int) async throws -> SearchPage { search(query, year: nil, page: page) }
+    func searchSeries(_ query: String, year: Int?, page: Int) async throws -> SearchPage { try search(query, year: year, page: page) }
+    func find(imdbID: String) async throws -> IMDbMatch {
+        if let problem { throw problem }
+        guard let entry = entries.first(where: { $0.imdbID == imdbID }) else { return IMDbMatch() }
+        // Serien stehen im Katalog ohne Laufzeit.
+        return entry.runtimeMinutes ?? 0 > 0 ? IMDbMatch(movieID: entry.id) : IMDbMatch(seriesID: entry.id)
+    }
+    func seasons(of series: TitleDetails) async throws -> [Int] { [0, 1, 2] }
     func series(id: String) async throws -> TitleDetails { try entry(id) }
     func episodes(of series: TitleDetails, season: Int) async throws -> [EpisodeInfo] {
+        if let problem { throw problem }
         if let known = seasons["\(series.displayTitle) \(season)"] { return known }
         return season <= 9 ? (1...24).map { EpisodeInfo(number: $0, title: "Titel \($0)") } : []
     }

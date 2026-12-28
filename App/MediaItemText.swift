@@ -109,6 +109,7 @@ extension Proposal.Note {
         case .episodeNotFound: "Diese Folge gibt es bei der Serie nicht."
         case .noMatch: "Nichts Passendes gefunden."
         case .nameNotUnderstood: "Der Dateiname ist nicht verständlich."
+        case .withoutTMDB: "TMDB hat nicht geantwortet, der Titel ist womöglich nicht deutsch."
         }
     }
 }

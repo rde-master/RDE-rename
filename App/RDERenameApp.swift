@@ -93,6 +93,11 @@ private struct AppCommands: Commands {
             .disabled(!library.canUndo || library.lastUndoable == nil)
             Button("Verlauf") { openWindow(id: WindowID.history) }
         }
+        CommandGroup(after: .textEditing) {
+            Button("Manuell suchen …") { library.openManualSearch(for: library.highlighted) }
+                .keyboardShortcut("f")
+                .disabled(library.highlighted == nil || library.progress != nil || library.manualItem != nil)
+        }
         CommandGroup(replacing: .appInfo) {
             Button("Über RDE-rename") { openWindow(id: WindowID.about) }
             Button("Nach Updates suchen …") { updater.checkForUpdates() }

@@ -1,6 +1,7 @@
 import Foundation
 
-public struct TMDB: MovieProvider, SeriesProvider {
+public struct TMDB: MovieProvider, SeriesProvider, IMDbFinder {
+    public let provider = ProviderID.tmdb
     private static let base = "https://api.themoviedb.org/3"
     private let token: String
     private let client: APIClient
@@ -44,15 +45,15 @@ public struct TMDB: MovieProvider, SeriesProvider {
             originalTitle: result.original_title, originalLanguage: result.original_language ?? "",
             alternativeTitles: Self.titles(result.translations, result.alternative_titles?.titles),
             year: Self.year(result.release_date), runtimeMinutes: result.runtime.flatMap { $0 > 0 ? $0 : nil },
-            imdbID: result.imdb_id)
+            imdbID: result.imdb_id, overview: result.overview ?? "", posterPath: result.poster_path)
     }
 
     // MARK: Serien
 
-    public func searchSeries(_ query: String, page: Int) async throws -> SearchPage {
-        let response: SearchResponse<SeriesResult> = try await load("/search/tv", [
-            "query": query, "language": "de-DE", "page": "\(page)", "include_adult": "false",
-        ])
+    public func searchSeries(_ query: String, year: Int?, page: Int) async throws -> SearchPage {
+        var parameters = ["query": query, "language": "de-DE", "page": "\(page)", "include_adult": "false"]
+        if let year { parameters["first_air_date_year"] = "\(year)" }
+        let response: SearchResponse<SeriesResult> = try await load("/search/tv", parameters)
         return SearchPage(results: response.results.map { result in
             TitleSummary(provider: .tmdb, id: "\(result.id)", title: result.name ?? "",
                          originalTitle: result.original_name ?? "", year: Self.year(result.first_air_date),
@@ -61,15 +62,28 @@ public struct TMDB: MovieProvider, SeriesProvider {
         }, hasMore: response.page < response.total_pages)
     }
 
+    private func seriesDetails(_ id: String) async throws -> SeriesDetails {
+        try await load("/tv/\(id)", ["language": "de-DE", "append_to_response": "translations,alternative_titles"])
+    }
+
+    public func seasons(of series: TitleDetails) async throws -> [Int] {
+        (try await seriesDetails(series.id).seasons ?? []).filter { $0.episode_count > 0 }.map(\.season_number).sorted()
+    }
+
     public func series(id: String) async throws -> TitleDetails {
-        let result: SeriesDetails = try await load("/tv/\(id)", [
-            "language": "de-DE", "append_to_response": "translations,alternative_titles",
-        ])
+        let result = try await seriesDetails(id)
         return TitleDetails(
             provider: .tmdb, id: id, germanTitle: Self.german(result.translations) { $0.name },
             originalTitle: result.original_name, originalLanguage: result.original_language ?? "",
             alternativeTitles: Self.titles(result.translations, result.alternative_titles?.results),
-            year: Self.year(result.first_air_date))
+            year: Self.year(result.first_air_date), overview: result.overview ?? "", posterPath: result.poster_path)
+    }
+
+    public func find(imdbID: String) async throws -> IMDbMatch {
+        let result: FindResult = try await load("/find/\(imdbID)", ["external_source": "imdb_id", "language": "de-DE"])
+        // Auch die IMDb-Nummer einer einzelnen Folge führt zu ihrer Serie.
+        let series = result.tv_results.first?.id ?? result.tv_episode_results?.first?.show_id
+        return IMDbMatch(movieID: result.movie_results.first.map { "\($0.id)" }, seriesID: series.map { "\($0)" })
     }
 
     public func episodes(of series: TitleDetails, season: Int) async throws -> [EpisodeInfo] {
@@ -104,9 +118,7 @@ public struct TMDB: MovieProvider, SeriesProvider {
 
     // MARK: Hilfen
 
-    static func isPlaceholder(_ title: String) -> Bool {
-        title.isEmpty || title.wholeMatch(of: /(?i)(?:Folge|Episode|Épisode|Episodio|Episódio|Aflevering|Avsnitt|Afsnit|Odcinek|第)\s*\d+\s*(?:話|集)?/) != nil
-    }
+    private static func isPlaceholder(_ title: String) -> Bool { EpisodeInfo.isPlaceholder(title) }
 
     private static func year(_ date: String?) -> Int? {
         date.flatMap { Int($0.prefix(4)) }
@@ -136,14 +148,7 @@ public struct TMDB: MovieProvider, SeriesProvider {
 
     private func request(_ path: String, _ parameters: [String: String]) throws -> URLRequest {
         guard !token.isEmpty else { throw ProviderError.missingKey(.tmdb) }
-        var components = URLComponents(string: Self.base + path)
-        if !parameters.isEmpty {
-            components?.queryItems = parameters.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
-            // URLComponents lässt „+“ stehen; Server lesen es als Leerzeichen.
-            let query = components?.percentEncodedQuery?.replacing("+", with: "%2B")
-            components?.percentEncodedQuery = query
-        }
-        guard let url = components?.url else { throw ProviderError.notFound }
+        guard let url = URL.api(Self.base + path, parameters) else { throw ProviderError.notFound }
         var request = URLRequest(url: url)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -181,19 +186,28 @@ private struct Translations: Decodable {
 
 private struct AlternativeTitle: Decodable { let title: String }
 
+private struct FindResult: Decodable {
+    struct Entry: Decodable { let id: Int }
+    struct Episode: Decodable { let show_id: Int }
+    let movie_results, tv_results: [Entry]
+    let tv_episode_results: [Episode]?
+}
+
 private struct MovieDetails: Decodable {
     struct Alternatives: Decodable { let titles: [AlternativeTitle] }
     let original_title: String
-    let original_language, release_date, imdb_id: String?
+    let original_language, release_date, imdb_id, overview, poster_path: String?
     let runtime: Int?
     let translations: Translations?
     let alternative_titles: Alternatives?
 }
 
 private struct SeriesDetails: Decodable {
+    struct SeasonEntry: Decodable { let season_number, episode_count: Int }
     struct Alternatives: Decodable { let results: [AlternativeTitle] }
     let original_name: String
-    let original_language, first_air_date: String?
+    let original_language, first_air_date, overview, poster_path: String?
+    let seasons: [SeasonEntry]?
     let translations: Translations?
     let alternative_titles: Alternatives?
 }

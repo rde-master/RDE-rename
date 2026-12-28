@@ -73,7 +73,7 @@ struct PreviewTable: View {
     }
 
     var body: some View {
-        Table(rows) {
+        Table(rows, selection: Binding(get: { library.highlighted }, set: { library.highlighted = $0 })) {
             TableColumn("") { row in
                 checkbox(row)
                     .labelsHidden()
@@ -96,6 +96,12 @@ struct PreviewTable: View {
             .width(min: 200, ideal: 325)
             TableColumn("Typ", value: \.kind).width(50)
             TableColumn("Anbieter", value: \.provider).width(60)
+        }
+        .contextMenu(forSelectionType: String.self) { ids in
+            Button("Manuell suchen …") { library.openManualSearch(for: ids.first) }
+                .disabled(library.progress != nil || !library.items.contains { $0.url.path == ids.first })
+        } primaryAction: { ids in
+            library.openManualSearch(for: ids.first)
         }
     }
 
@@ -165,6 +171,12 @@ private struct NewNameCell: View {
                 .help("Anderen Treffer wählen")
                 .accessibilityLabel("Anderen Treffer für \(item.name) wählen")
             }
+            Button("Manuell suchen", systemImage: "magnifyingglass") { library.openManualSearch(for: item.url.path) }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .disabled(library.progress != nil)
+                .help("Manuell suchen")
+                .accessibilityLabel("\(item.name) manuell suchen")
         }
     }
 }

@@ -3,6 +3,7 @@ import Providers
 
 /// Feste Beispieldaten für Oberflächentests, ohne Internet und Schlüssel.
 struct DemoProvider: MovieProvider, SeriesProvider {
+    let provider = ProviderID.tmdb
     private static let movies = [
         TitleDetails(provider: .tmdb, id: "1", germanTitle: "Dune", originalTitle: "Dune: Part One", year: 2021),
         TitleDetails(provider: .tmdb, id: "2", germanTitle: "Oldboy", originalTitle: "올드보이", year: 2003),
@@ -25,7 +26,8 @@ struct DemoProvider: MovieProvider, SeriesProvider {
         return movie
     }
 
-    func searchSeries(_ query: String, page: Int) async throws -> SearchPage { self.page([Self.dark], query) }
+    func searchSeries(_ query: String, year: Int?, page: Int) async throws -> SearchPage { self.page([Self.dark], query) }
+    func seasons(of series: TitleDetails) async throws -> [Int] { [1] }
     func series(id: String) async throws -> TitleDetails { Self.dark }
     func episodes(of series: TitleDetails, season: Int) async throws -> [EpisodeInfo] {
         [EpisodeInfo(number: 1, title: "Geheimnisse"), EpisodeInfo(number: 2, title: "Lügen")]

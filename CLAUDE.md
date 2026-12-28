@@ -36,4 +36,4 @@ Kurze Branches, Pull Request, Squash-Merge nur bei grünen Tests (`scripts/test.
 
 ## Stand
 
-Phasen 1 und 2: abgeschlossen. Phasen 3 und 4: umgesetzt, Abnahme durch den Nutzer offen (echtes TMDB, Kopien auf dem NAS).
+Phasen 1 und 2: abgeschlossen. Phasen 3 bis 5: umgesetzt, Abnahme durch den Nutzer offen (echtes TMDB, Kopien auf dem NAS).

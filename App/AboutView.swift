@@ -23,6 +23,11 @@ struct AboutView: View {
             Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            VStack(spacing: 4) {
+                Link("Seriendaten auch von TVmaze (CC BY-SA)", destination: URL(string: "https://www.tvmaze.com")!)
+                Link("Filmdaten auch von OMDb (CC BY-NC 4.0)", destination: URL(string: "https://www.omdbapi.com")!)
+            }
+            .font(.callout)
             Divider()
             VStack(spacing: 4) {
                 Link("Quelltext auf GitHub (MIT-Lizenz)",
