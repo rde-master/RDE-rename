@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 1.0.0 (28.12.2026)
+
+### Neu
+
+- Erste vollständige Version, geprüft mit NAS, Plex und Emby
+
 ## 0.7.0 (28.12.2026)
 
 ### Neu
