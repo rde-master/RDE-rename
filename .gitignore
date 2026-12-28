@@ -1,0 +1,14 @@
+.DS_Store
+.build/
+build/
+DerivedData/
+node_modules/
+*.xcodeproj/
+xcuserdata/
+.swiftpm/
+# Schlüssel und Zertifikate gehören nie ins Repo
+.env*
+*.p12
+*.pem
+*.key
+*.cer
