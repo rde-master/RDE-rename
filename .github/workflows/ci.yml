@@ -14,23 +14,24 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact
-  logik:
-    name: Tests RenameKit und Skripte
-    runs-on: xcode-27
+  skripte:
+    name: Tests der Skripte
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - run: node --test scripts/*.test.mjs
-      - run: swift test --package-path Packages/RenameKit
+  # Ein einziger Mac-Job, weil Runner mit Xcode 27 knapp sind.
   app:
-    name: App bauen und Oberfläche testen
+    name: Logik und App testen
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - run: swift test --package-path Packages/RenameKit
       - run: brew install xcodegen
       - run: mkdir -p build && xcodegen generate
       - run: >
