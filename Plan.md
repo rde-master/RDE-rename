@@ -494,7 +494,7 @@ Beide liegen nur auf dem Mac des Nutzers, nicht auf GitHub:
 ### Nach 1.0
 
 - [x] Umbenennen und verschieben in Ablageordner (1.1.0)
-- [ ] Test des Nutzers mit Kopien auf dem NAS
+- [x] Test des Nutzers mit Kopien auf dem NAS (am 28.12.2026 als bestanden gemeldet)
 
 ---
 

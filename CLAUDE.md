@@ -37,4 +37,4 @@ Kurze Branches, Pull Request, Squash-Merge nur bei grünen Tests (`scripts/test.
 
 ## Stand
 
-Alle sechs Phasen sind abgeschlossen, der Nutzer hat am 28.12.2026 den Test mit Kopien auf dem NAS sowie Plex und Emby als bestanden gemeldet. Seit 1.1.0 gibt es „Umbenennen und verschieben“; der Test des Nutzers dazu auf dem NAS steht noch aus. Seit Version 1.0.0 erhöht `feat!` die Hauptversion.
+Alle sechs Phasen sind abgeschlossen, der Nutzer hat am 28.12.2026 den Test mit Kopien auf dem NAS sowie Plex und Emby als bestanden gemeldet. Seit 1.1.0 gibt es „Umbenennen und verschieben“; den Test dazu auf dem NAS hat der Nutzer am 28.12.2026 als bestanden gemeldet. Seit Version 1.0.0 erhöht `feat!` die Hauptversion.
