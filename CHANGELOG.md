@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 0.6.0 (28.12.2026)
+
+### Neu
+
+- Assistent für den ersten Start, flüssig auch mit 1000 Dateien
+
 ## 0.5.0 (28.12.2026)
 
 ### Neu
