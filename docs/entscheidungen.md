@@ -11,3 +11,9 @@
 | 28.12.2026 | Kein erzwungener Branch-Schutz auf `main` | `scripts/release.sh` schreibt den Changelog direkt auf `main`; die Regel „nur bei grünen Tests“ gilt als Arbeitsregel |
 | 28.12.2026 | Tests und Releases laufen lokal statt auf GitHub-Runnern | Wunsch des Nutzers: Runner mit Xcode 27 waren überlastet; außerdem blieb `xcodebuild` dort aus ungeklärter Ursache hängen |
 | 28.12.2026 | Eigenes Skript statt `semantic-release` | Lokal genügt eine einfache Versionsregel; spart rund 200 npm-Pakete und eine bestimmte Node-Version |
+| 28.12.2026 | Hauptfenster nimmt nicht an der Fensterwiederherstellung von macOS teil | macOS merkte sich „kein Fenster offen“ und startete die App danach immer ohne Fenster |
+| 28.12.2026 | MediaInfoLib liegt als arm64-Framework unter `Packages/RenameKit/Vendor` | Swift-Pakete dürfen keine Dateien außerhalb ihres Ordners einbinden; Prüfsumme und Hersteller-Signatur prüft `scripts/vendor-mediainfo.sh` |
+| 28.12.2026 | Testvideos sind eingecheckt (wenige KB), erzeugt von `scripts/make-test-videos.sh` | CI braucht dadurch kein ffmpeg |
+| 28.12.2026 | „Punkte am Ende entfernen“ gilt für das Ende des ganzen Namens und für Ordner | `E.T. (1982)` behält seinen Punkt; nur ein Name, der auf Punkt endet, macht auf Freigaben Probleme |
+| 28.12.2026 | Punkte am Anfang eines Namens entfallen | Die Datei wäre sonst unsichtbar |
+| 28.12.2026 | Oberflächentests nur nach Absprache | Sie übernehmen Maus und Tastatur |
