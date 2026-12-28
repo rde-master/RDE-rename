@@ -1,13 +1,12 @@
 #!/bin/bash
 # Signiert das DMG und schreibt appcast.xml.
 # Aufruf: scripts/make-appcast.sh <Version> <Buildnummer> <DMG> <sign_update> <Ziel.xml>
-# Der private Schlüssel kommt aus SPARKLE_PRIVATE_KEY und wird nur über stdin weitergegeben.
+# Der private Schlüssel liegt im Schlüsselbund unter dem Account „rde-rename“.
 set -euo pipefail
 version="${1:?}"; build="${2:?}"; dmg="${3:?}"; sign_update="${4:?}"; out="${5:?}"
-: "${SPARKLE_PRIVATE_KEY:?SPARKLE_PRIVATE_KEY fehlt}"
 
 # Ergibt: sparkle:edSignature="…" length="…"
-signature="$(printf '%s' "$SPARKLE_PRIVATE_KEY" | "$sign_update" --ed-key-file - "$dmg")"
+signature="$("$sign_update" --account rde-rename "$dmg")"
 [[ "$signature" == *edSignature=* ]] || { echo "Signatur fehlgeschlagen" >&2; exit 1; }
 repo="https://github.com/rde-master/RDE-rename"
 
