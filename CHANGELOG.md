@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 1.1.0 (28.12.2026)
+
+### Neu
+
+- Dateien beim Umbenennen in Ablageordner für Filme und Serien verschieben
+
 ## 1.0.0 (28.12.2026)
 
 ### Neu
