@@ -26,8 +26,16 @@ public struct HistoryEntry: Equatable, Sendable, Identifiable {
     public var shownTarget: String
     public var size: Int64
     public var modified: Double
+    /// Laufwerk des ursprünglichen Orts.
     public var volume: String
+    /// Laufwerk des Ziels; weicht nur beim Verschieben ab.
+    public var targetVolume: String
     var temporary: String?
+
+    /// Zwischen Laufwerken wird kopiert, geprüft und dann das Original gelöscht.
+    var isCopy: Bool { kind == .file && volume != targetVolume }
+    /// Die Datei liegt jetzt in einem anderen Ordner.
+    public var changesFolder: Bool { Path.parent(shownSource) != Path.parent(shownTarget) }
 }
 
 public struct HistoryRun: Equatable, Sendable, Identifiable {
@@ -56,6 +64,10 @@ final class History {
                 shown_target TEXT NOT NULL, size INTEGER NOT NULL, modified REAL NOT NULL, volume TEXT NOT NULL,
                 temporary TEXT)
             """)
+        // Seit Version 1.1.0; ältere Einträge blieben immer auf einem Laufwerk.
+        if try !database.run("PRAGMA table_info(entries)").contains(where: { $0[1].text == "target_volume" }) {
+            try database.run("ALTER TABLE entries ADD COLUMN target_volume TEXT")
+        }
         try database.run("CREATE INDEX IF NOT EXISTS entries_run ON entries(run)")
         try database.run("CREATE INDEX IF NOT EXISTS entries_state ON entries(state)")
     }
@@ -73,21 +85,27 @@ final class History {
     }
 
     func announce(run: Int64, kind: HistoryEntry.Kind, source: String, target: String, shownSource: String,
-                  shownTarget: String, status: FileStatus?, volume: String) throws -> HistoryEntry {
+                  shownTarget: String, status: FileStatus?, volume: String, targetVolume: String) throws -> HistoryEntry {
         var entry = HistoryEntry(id: 0, run: run, kind: kind, state: .pending, source: source, target: target,
                                  shownSource: shownSource, shownTarget: shownTarget, size: status?.size ?? 0,
-                                 modified: status?.modified ?? 0, volume: volume)
+                                 modified: status?.modified ?? 0, volume: volume, targetVolume: targetVolume)
         try database.run("""
-            INSERT INTO entries (run, kind, state, source, target, shown_source, shown_target, size, modified, volume)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO entries (run, kind, state, source, target, shown_source, shown_target, size, modified, volume,
+                                 target_volume)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, [.integer(run), .text(kind.rawValue), .text(entry.state.rawValue), .text(source), .text(target),
-                  .text(shownSource), .text(shownTarget), .integer(entry.size), .real(entry.modified), .text(volume)])
+                  .text(shownSource), .text(shownTarget), .integer(entry.size), .real(entry.modified), .text(volume), .text(targetVolume)])
         entry.id = database.lastInsertedID
         return entry
     }
 
     func set(_ state: HistoryEntry.State, for entry: HistoryEntry) throws {
         try database.run("UPDATE entries SET state = ?, temporary = NULL WHERE id = ?", [.text(state.rawValue), .integer(entry.id)])
+    }
+
+    /// Ein angehaltener Vorgang hat nichts verändert und soll nicht im Verlauf stehen.
+    func remove(_ entry: HistoryEntry) throws {
+        try database.run("DELETE FROM entries WHERE id = ?", [.integer(entry.id)])
     }
 
     func setTemporary(_ path: String, for entry: HistoryEntry) throws {
@@ -116,14 +134,16 @@ final class History {
     func runs() throws -> [HistoryRun] {
         let entries = Dictionary(grouping: try load("ORDER BY id", []), by: \.run)
         return try database.run("SELECT id, date FROM runs ORDER BY id DESC").compactMap { row in
-            guard let id = row[0].integer, let date = row[1].real, let entries = entries[id] else { return nil }
+            guard let id = row[0].integer, let date = row[1].real, let entries = entries[id],
+                  entries.contains(where: { $0.kind != .createFolder }) else { return nil }
             return HistoryRun(id: id, date: Date(timeIntervalSince1970: date), entries: entries)
         }
     }
 
     private func load(_ condition: String, _ values: [Database.Value]) throws -> [HistoryEntry] {
         try database.run("""
-            SELECT id, run, kind, state, source, target, shown_source, shown_target, size, modified, volume, temporary
+            SELECT id, run, kind, state, source, target, shown_source, shown_target, size, modified, volume, temporary,
+                   target_volume
             FROM entries \(condition)
             """, values).compactMap { row in
             guard let id = row[0].integer, let run = row[1].integer, let kind = row[2].text.flatMap(HistoryEntry.Kind.init),
@@ -132,7 +152,7 @@ final class History {
                   let modified = row[9].real, let volume = row[10].text else { return nil }
             return HistoryEntry(id: id, run: run, kind: kind, state: state, source: source, target: target,
                                 shownSource: shownSource, shownTarget: shownTarget, size: size, modified: modified,
-                                volume: volume, temporary: row[11].text)
+                                volume: volume, targetVolume: row[12].text ?? volume, temporary: row[11].text)
         }
     }
 }

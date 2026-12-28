@@ -99,6 +99,14 @@ final class FaultyFileSystem: FileSystem {
         case nil: try local.rename(path, to: target)
         }
     }
+    func copy(_ path: String, to target: String, progress: (Double) -> Bool) throws(FileError) {
+        guard isUp else { throw .missing }
+        try local.copy(path, to: target, progress: progress)
+    }
+    func removeFile(_ path: String) throws(FileError) {
+        guard isUp else { throw .missing }
+        try local.removeFile(path)
+    }
     func createFolder(_ path: String) throws(FileError) {
         guard isUp else { throw .missing }
         try local.createFolder(path)
