@@ -3,7 +3,8 @@ import UpdateKit
 
 struct SettingsView: View {
     @ObservedObject var updater: Updater
-    let services: SearchServices
+    let library: MediaLibrary
+    private var services: SearchServices { library.services }
 
     @State private var cacheMessage: StatusMessage?
 
@@ -17,6 +18,14 @@ struct SettingsView: View {
                 key: .omdb, title: "OMDb (freiwillig)", field: "API-Schlüssel", services: services,
                 link: ("Kostenlosen Schlüssel holen", "https://www.omdbapi.com/apikey.aspx"),
                 note: "Springt ein, wenn TMDB nichts Sicheres findet. Für Serien hilft vorher TVmaze, ganz ohne Schlüssel.")
+            Section("Ablageordner") {
+                Text("Mit dem Schalter „Verschieben“ im Hauptfenster kommen Dateien beim Umbenennen hierher.").foregroundStyle(.secondary)
+                DestinationSetting(title: "Filme", note: "Filme landen direkt in diesem Ordner, ohne Unterordner.",
+                                   folder: library.movieFolder) { library.setMovieFolder($0) }
+                DestinationSetting(title: "Serien", note: "Folgen landen im Ordner ihrer Serie und Staffel. Neue Serien bestätigst du in der Vorschau.",
+                                   folder: library.seriesFolder) { library.setSeriesFolder($0) }
+            }
+            .disabled(library.progress != nil || library.paused != nil)
             Section("Gemerkte Serien") {
                 if services.rememberedSeries.isEmpty {
                     Text("Noch keine. In der manuellen Suche kannst du eine Zuordnung merken.").foregroundStyle(.secondary)

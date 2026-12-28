@@ -23,6 +23,10 @@ struct MainView: View {
                     .safeAreaInset(edge: .top) {
                         VStack(spacing: 10) {
                             FilterTiles(library: library, filter: $filter).padding(.horizontal, 14)
+                            if library.movesFiles {
+                                DestinationBar(library: library).padding(.horizontal, 14)
+                                    .transition(.move(edge: .top).combined(with: .opacity))
+                            }
                             bars
                         }
                         .padding(.vertical, 8)
@@ -34,6 +38,11 @@ struct MainView: View {
         }
         .animation(reduceMotion ? nil : .smooth, value: library.items.isEmpty)
         .animation(reduceMotion ? nil : .snappy, value: library.notice?.text)
+        .animation(reduceMotion ? nil : .snappy, value: library.movesFiles)
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)
+            .merge(with: NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification))) { _ in
+            if library.movesFiles && library.progress == nil { library.refresh() }
+        }
         .frame(minWidth: 820, minHeight: 520)
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
@@ -117,14 +126,23 @@ struct MainView: View {
                 Label(library.unreadableText, systemImage: "exclamationmark.triangle")
             }
             Toggle("Serienordner", isOn: Binding(get: { library.usesSeriesFolders }, set: { library.setSeriesFolders($0) }))
+                .accessibilityLabel("Serienordner")
+                .accessibilityIdentifier("seriesFolders")
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .help("Legt Folgen in „Serienname/Season 1“ ab und benennt vorhandene Staffelordner um.")
+                .disabled(library.progress != nil || library.paused != nil || library.movesFiles)
+            Toggle("Verschieben", isOn: Binding(get: { library.movesFiles }, set: { library.setMovesFiles($0) }))
+                .accessibilityLabel("Verschieben")
+                .accessibilityIdentifier("movesFiles")
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .help("Verschiebt Filme und Serien in die Ablageordner aus den Einstellungen.")
                 .disabled(library.progress != nil || library.paused != nil)
             Spacer()
             if let progress = library.progress {
-                ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1))) {
-                    Text("\(progress.title): \(progress.done) von \(progress.total)").font(.caption).monospacedDigit()
+                ProgressView(value: progress.value, total: Double(max(progress.total, 1))) {
+                    Text(progress.text).font(.caption).monospacedDigit()
                 }
                 .frame(width: 240)
                 Button("Anhalten") { library.stop() }.buttonStyle(.glass)
@@ -152,7 +170,8 @@ struct MainView: View {
     }
 
     private var renameTitle: String {
-        MediaLibrary.countText(files: library.selectedFiles.count, folders: library.plan.acceptedFolders.count) + " umbenennen"
+        MediaLibrary.countText(files: library.selectedFiles.count, folders: library.plan.acceptedFolders.count)
+            + (library.movesFiles ? " umbenennen und verschieben" : " umbenennen")
     }
 
     private func handleLaunch() {

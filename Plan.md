@@ -36,7 +36,7 @@ Du setzt dieses Projekt anhand dieser Datei um.
 | Namensschema | Fest, nicht einstellbar |
 | Tonkanäle | Deutsche Spur; ohne deutsche Spur zählt die mit den meisten Kanälen |
 | Doppelpunkt im Titel | Wird zu ` - ` (`Mission - Impossible`) |
-| Dateien | Nur am Ort umbenennen, kein Kopieren, kein Zielordner |
+| Dateien | Am Ort umbenennen, auf Wunsch zusätzlich in Ablageordner verschieben (seit 1.1.0) |
 | Serienordner | Option: `Serienname/Season 1/`, angelegt im Ordner der Datei |
 | Vorhandene Staffelordner | Werden bei aktiver Option umbenannt: `Staffel 1` → `Season 1` |
 | Bonusfolgen (Staffel 0) | Ordner `Specials` |
@@ -293,12 +293,24 @@ Dark/
 - Leere Ordner werden nicht gelöscht.
 - Bleiben Untertitel oder andere Begleitdateien zurück, zeigt die Vorschau einen Hinweis mit Anzahl.
 
+### Umbenennen und verschieben (Option, seit 1.1.0)
+
+- Die Ablageordner für Filme und Serien legt der Nutzer in den Einstellungen fest.
+- Filme kommen direkt in den Filmordner, ohne Unterordner.
+- Folgen kommen in den vorhandenen Ordner ihrer Serie und Staffel. Vorhandene Ordner behalten ihren Namen, eine fehlende Staffel wird als `Season N` angelegt.
+- Gibt es die Serie noch nicht, wird `Serienname/Season N` vorgeschlagen. Die Zeile ist gelb und nicht vorausgewählt.
+- Jede Zeile zeigt ihr Ziel und ob es vorhanden, eine neue Staffel oder eine neue Serie ist.
+- Begleitdateien und der alte Ordner bleiben, wo sie sind.
+- Fehlt der Ablageordner oder ist er nicht erreichbar, ist die Zeile gesperrt.
+- Ist „Verschieben“ an, gilt die Option „Serienordner“ nicht.
+
 ---
 
 ## 9. Umbenennen, Sicherheit und Verlauf
 
 - **Nie überschreiben.** Existiert der Zielname oder hätten zwei Dateien denselben, werden die Zeilen rot und gesperrt.
-- Umbenannt wird nur auf demselben Laufwerk; Dateien werden nie kopiert oder gelöscht.
+- Auf demselben Laufwerk wird nur umbenannt, nie kopiert.
+- Beim Verschieben auf ein anderes Laufwerk wird kopiert, die Kopie Byte für Byte mit dem Original verglichen und erst dann das Original gelöscht. Bei jedem Fehler bleibt das Original.
 - Vor jeder Änderung wird der Vorgang im Verlauf gespeichert, danach als erledigt markiert. Nach einem Absturz prüft die App beim Start offene Vorgänge.
 - Reine Änderungen der Groß-/Kleinschreibung laufen über einen Zwischennamen, weil NAS-Freigaben das sonst teils ablehnen.
 - Fällt das NAS aus, hält die App an, zeigt den Stand und kann fortsetzen.
@@ -322,7 +334,7 @@ Dark/
 - **Filter:** Alle, Sicher, Unsicher, Kein Treffer, Schon korrekt
 - **Status:** immer Farbe **und** Symbol, damit er auch ohne Farbsehen erkennbar ist
 - **Knopf:** „12 Dateien umbenennen“ mit aktueller Anzahl
-- **Serienordner:** Schalter direkt im Hauptfenster, wird gemerkt
+- **Serienordner** und **Verschieben:** Schalter direkt im Hauptfenster, werden gemerkt
 - **Weitere Fenster:** Manuelle Suche, Verlauf, Versionsverlauf, Einstellungen, Über
 - **Aussehen:** Hell und Dunkel nach Systemeinstellung
 - **Tastatur:** ⌘O öffnen, ⌘F manuelle Suche, ⌘↩ umbenennen, ⌘Z letzten Durchgang rückgängig (mit Rückfrage)
@@ -331,6 +343,7 @@ Dark/
 
 - TMDB-Token und OMDb-Schlüssel, jeweils mit „Testen“ und Link zur Anmeldung
 - Automatische Suche nach Updates an/aus
+- Ablageordner für Filme und Serien
 - Gemerkte Serienzuordnungen verwalten
 - Cache leeren
 
@@ -477,6 +490,11 @@ Beide liegen nur auf dem Mac des Nutzers, nicht auf GitHub:
 - [x] README mit Installation, Bildern und Hinweis zum ersten Start
 
 **Abnahme:** Der Nutzer hat am NAS getestet. Plex und Emby erkennen umbenannte Filme und Serien richtig. Danach folgt Version 1.0.0. (Vom Nutzer am 28.12.2026 als bestanden gemeldet.)
+
+### Nach 1.0
+
+- [x] Umbenennen und verschieben in Ablageordner (1.1.0)
+- [ ] Test des Nutzers mit Kopien auf dem NAS
 
 ---
 

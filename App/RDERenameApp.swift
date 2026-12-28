@@ -46,7 +46,7 @@ struct RDERenameApp: App {
         .commandsRemoved()
 
         Settings {
-            SettingsView(updater: updater, services: library.services)
+            SettingsView(updater: updater, library: library)
         }
     }
 }

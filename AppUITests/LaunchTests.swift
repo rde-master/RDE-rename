@@ -94,12 +94,12 @@ final class LaunchTests: XCTestCase {
         let folder = FileManager.default.temporaryDirectory.appending(path: "rde-ui-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        for name in ["Winden S01E01.mkv", "Winden S01E02.mkv"] { try Data("x".utf8).write(to: folder.appending(path: name)) }
+        for name in ["Finsternis S01E01.mkv", "Finsternis S01E02.mkv"] { try Data("x".utf8).write(to: folder.appending(path: name)) }
 
         let app = XCUIApplication()
         app.launchArguments = ["-UITest", "YES", "-UITestDemo", "YES", "-seriesFolders", "NO", "-UITestOpen", folder.path]
         app.launch()
-        let open = app.buttons["Winden S01E01.mkv manuell suchen"]
+        let open = app.buttons["Finsternis S01E01.mkv manuell suchen"]
         XCTAssertTrue(open.waitForExistence(timeout: 20))
         open.click()
         let query = app.textFields["manualQuery"]
@@ -110,7 +110,7 @@ final class LaunchTests: XCTestCase {
         let result = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "Dark (2017)", "Dark (2017)")).firstMatch
         XCTAssertTrue(result.waitForExistence(timeout: 10))
         result.click()
-        let all = app.checkBoxes["Für alle 2 Dateien von „Winden“ übernehmen und merken"]
+        let all = app.checkBoxes["Für alle 2 Dateien von „Finsternis“ übernehmen und merken"]
         XCTAssertTrue(all.waitForExistence(timeout: 10))
         all.click()
         let apply = app.buttons["manualApply"]
@@ -234,6 +234,72 @@ final class LaunchTests: XCTestCase {
             let undone = app.staticTexts.matching(NSPredicate(format: "value ENDSWITH 'wiederhergestellt.'")).firstMatch
             XCTAssertTrue(undone.waitForExistence(timeout: 10))
             XCTAssertEqual(try FileManager.default.subpathsOfDirectory(atPath: folder.path).sorted(), before)
+            app.terminate()
+        }
+    }
+
+    func testVerschiebenInAblageordner() throws {
+        continueAfterFailure = false
+        let given = ProcessInfo.processInfo.environment["RDE_ABLAGE"].map { URL(filePath: $0) }
+        let folder = try given ?? makeFolder(["Neu/Dune.2021.mkv", "Neu/Dark.S01E01.mkv", "Neu/Dark.S02E02.mkv", "Neu/Winden.S01E03.mkv",
+                                              "Filme/Alt.mkv", "Serien/Dark/Staffel 1/Notiz.txt"])
+        defer { if given == nil { try? FileManager.default.removeItem(at: folder) } }
+        func tree() throws -> [String] { try FileManager.default.subpathsOfDirectory(atPath: folder.path).filter { $0.contains(".") }.sorted() }
+        let before = try tree()
+        for look in ["hell", "dunkel"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-UITest", "YES", "-UITestDemo", "YES", "-UITestAppearance", look, "-movesFiles", look == "hell" ? "NO" : "YES",
+                                   "-movieFolder", folder.appending(path: "Filme").path, "-seriesFolder", folder.appending(path: "Serien").path,
+                                   "-UITestOpen", folder.appending(path: "Neu").path]
+            app.launch()
+            let winden = app.checkBoxes["Winden.S01E03.mkv umbenennen"]
+            XCTAssertTrue(winden.waitForExistence(timeout: 20))
+            if look == "hell" {
+                // Ein Haken von vorher zählt nicht als Bestätigung für einen neuen Serienordner.
+                expectation(for: NSPredicate(format: "isEnabled == true AND value == 1"), evaluatedWith: winden)
+                waitForExpectations(timeout: 20)
+                winden.click()
+                winden.click()
+                let toggle = app.switches["movesFiles"]
+                XCTAssertEqual(toggle.label, "Verschieben")
+                toggle.click()
+            }
+            // Vorausgewählt sind nur Ziele, die es schon gibt; der Film ohne lesbare Bilddaten ist gelb.
+            for text in ["Serien › Dark › Staffel 1", "Serien › Dark › Season 2", "neue Staffel", "Serien › Winden › Season 1", "neue Serie"] {
+                let match = app.staticTexts.matching(NSPredicate(format: "value == %@", text)).firstMatch
+                XCTAssertTrue(match.waitForExistence(timeout: 20), text)
+            }
+            XCTAssertEqual(try tree(), before, "Vor der Bestätigung darf sich nichts ändern.")
+            XCTAssertEqual(winden.value as? Int, 0, "Eine neue Serie muss der Nutzer bestätigen.")
+            attach(app.windows["RDE-rename"], "Ablage-\(look)")
+            app.buttons["Unsichere auswählen"].click()
+            let rename = app.buttons["4 Dateien umbenennen und verschieben"]
+            XCTAssertTrue(rename.waitForExistence(timeout: 10))
+            expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: rename)
+            waitForExpectations(timeout: 10)
+            rename.click()
+            let done = app.staticTexts.matching(NSPredicate(format: "value == %@", "4 Dateien umbenannt und verschoben.")).firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout: 10))
+            let moved = try tree()
+            for path in ["Serien/Dark/Staffel 1/Dark - S01E01 - Geheimnisse.mkv", "Serien/Dark/Season 2/Dark - S02E02 - Lügen.mkv",
+                         "Serien/Winden/Season 1/Winden - S01E03 - Gestern und heute.mkv"] {
+                XCTAssertTrue(moved.contains(path), "\(path) fehlt in \(moved)")
+            }
+            XCTAssertTrue(moved.contains { $0.hasPrefix("Filme/Dune (2021)") })
+            XCTAssertFalse(moved.contains { $0.hasPrefix("Neu/") })
+            app.typeKey("z", modifierFlags: .command)
+            let confirm = app.buttons["Rückgängig machen"].firstMatch
+            XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+            confirm.click()
+            let undone = app.staticTexts.matching(NSPredicate(format: "value == %@", "4 Dateien wiederhergestellt.")).firstMatch
+            XCTAssertTrue(undone.waitForExistence(timeout: 10))
+            XCTAssertEqual(try tree(), before)
+            if look == "dunkel" {
+                app.typeKey(",", modifierFlags: .command)
+                let choose = app.buttons["Ablageordner für Filme wählen"]
+                XCTAssertTrue(choose.waitForExistence(timeout: 10))
+                attach(app.windows.containing(.button, identifier: "Ablageordner für Filme wählen").firstMatch, "Einstellungen")
+            }
             app.terminate()
         }
     }

@@ -1,6 +1,6 @@
 # RDE-rename
 
-Native Mac-App (Swift 6, SwiftUI, nur Apple-Chip, ab macOS 27), die Film- und Seriendateien umbenennt. Anforderungen und Phasen stehen in [Plan.md](Plan.md) und sind verbindlich.
+Native Mac-App (Swift 6, SwiftUI, nur Apple-Chip, ab macOS 27), die Film- und Seriendateien umbenennt und auf Wunsch in Ablageordner verschiebt. Anforderungen und Phasen stehen in [Plan.md](Plan.md) und sind verbindlich.
 
 ## Befehle
 
@@ -37,4 +37,4 @@ Kurze Branches, Pull Request, Squash-Merge nur bei grünen Tests (`scripts/test.
 
 ## Stand
 
-Alle sechs Phasen sind abgeschlossen, der Nutzer hat am 28.12.2026 den Test mit Kopien auf dem NAS sowie Plex und Emby als bestanden gemeldet. Seit Version 1.0.0 erhöht `feat!` die Hauptversion.
+Alle sechs Phasen sind abgeschlossen, der Nutzer hat am 28.12.2026 den Test mit Kopien auf dem NAS sowie Plex und Emby als bestanden gemeldet. Seit 1.1.0 gibt es „Umbenennen und verschieben“; der Test des Nutzers dazu auf dem NAS steht noch aus. Seit Version 1.0.0 erhöht `feat!` die Hauptversion.

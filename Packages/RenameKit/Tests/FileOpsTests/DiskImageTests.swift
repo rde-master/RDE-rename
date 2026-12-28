@@ -93,7 +93,8 @@ import Testing
         let volume = volume
         var contents: [String: Data] = [:]
         for (file, megabytes) in [("a.mkv", 1), ("b.mkv", 40), ("ü.mkv", 0)] {
-            let data = Data((0..<megabytes * 1_048_576 + 3).map { UInt8(truncatingIfNeeded: $0 &* 31 >> 5) })
+            // Jeder Block sieht anders aus, damit auch vertauschte Blöcke auffielen.
+            let data = (0..<megabytes * 4).reduce(into: Data("RDE".utf8)) { $0.append(Data(repeating: UInt8(truncatingIfNeeded: $1), count: 262_144)) }
             contents[file] = data
             try data.write(to: source.appending(path: file))
             try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_600_000_000)],

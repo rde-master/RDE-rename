@@ -178,11 +178,12 @@ private final class TwoVolumes: FileSystem {
     }
 
     @Test func filmKommtOhneUnterordnerInDieAblage() async throws {
-        let box = try Sandbox(["Neu/Dune/dune.mkv", "Filme/"])
+        let box = try Sandbox(["Neu/Dune/dune.mkv", "Neu/Dune/dune.srt", "Filme/"])
         let plan = await plan(box, [RenameRequest(path: box.path("Neu/Dune/dune.mkv"), newName: "Dune (2021).mkv")])
         let file = try #require(plan.files.values.first)
         #expect(file.target == box.path("Filme/Dune (2021).mkv") && file.conflict == nil)
         #expect(file.destination == .init(kind: .movies, folders: ["Filme"]))
+        #expect(file.hints.contains(.companionsStay(1)))
     }
 
     @Test(arguments: [

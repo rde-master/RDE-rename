@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/xcodebuild.sh
 
-work=$(mktemp -d)
+work=$(mktemp -d /tmp/rde.XXXXXX) # kurz, weil der Pfad auf den Bildern steht
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/videos"
 video() { # Name, Größe, Kanäle
@@ -19,11 +19,20 @@ video "dark_1x02_german.mkv" 640x360 stereo
 video "Dark - S01E03 - Gestern und heute.mkv" 640x360 stereo
 video "Urlaub Ostsee.mkv" 640x360 stereo
 
-only=(-only-testing:RDE-renameUITests/LaunchTests/testAussehenUndTastatur)
+# Eine kleine Ablage, in der es „Dark“ schon gibt.
+mkdir -p "$work/ablage/Neu" "$work/ablage/Filme" "$work/ablage/Serien/Dark/Staffel 1"
+touch "$work/ablage/Filme/Alt.mkv" "$work/ablage/Serien/Dark/Staffel 1/Notiz.txt"
+cp "$work/videos/Dune.2021.German.DL.2160p.WEB.x265.mkv" "$work/ablage/Neu/"
+for name in Dark.S01E01 Dark.S02E02 Winden.S01E03; do
+    cp "$work/videos/dark_1x02_german.mkv" "$work/ablage/Neu/$name.mkv"
+done
+
+only=(-only-testing:RDE-renameUITests/LaunchTests/testAussehenUndTastatur
+      -only-testing:RDE-renameUITests/LaunchTests/testVerschiebenInAblageordner)
 [ "${1:-}" = --alle ] && only=()
 mkdir -p build
 xcodegen generate --quiet
-export TEST_RUNNER_RDE_BILDER="$work/videos"
+export TEST_RUNNER_RDE_BILDER="$work/videos" TEST_RUNNER_RDE_ABLAGE="$work/ablage"
 run_xcodebuild build/xcodetest.log test -project RDE-rename.xcodeproj -scheme RDE-rename \
     -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData ${only[@]+"${only[@]}"}
 
@@ -36,6 +45,6 @@ source, target = sys.argv[1:]
 for test in json.load(open(f"{source}/manifest.json")):
     for item in test["attachments"]:
         name = item["suggestedHumanReadableName"].split("_")[0]
-        if name.startswith(("Vorschau-", "Suche-")):
+        if name.startswith(("Vorschau-", "Suche-", "Ablage-")):
             shutil.copy(f"{source}/{item['exportedFileName']}", f"{target}/{name.lower()}.png")
 P
