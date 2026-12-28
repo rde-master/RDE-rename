@@ -13,7 +13,8 @@ logic_pid=$!
 failed=0
 if [[ "${1:-}" != "--ohne-oberflaeche" ]]; then
   mkdir -p build
-  { xcodegen generate --quiet && xcodebuild test -quiet -project RDE-rename.xcodeproj -scheme RDE-rename \
+  source scripts/xcodebuild.sh
+  { xcodegen generate --quiet && run_xcodebuild build/xcodetest.log test -project RDE-rename.xcodeproj -scheme RDE-rename \
     -destination 'platform=macOS,arch=arm64' -derivedDataPath build/DerivedData; } || failed=1
 fi
 wait "$scripts_pid" || failed=1
