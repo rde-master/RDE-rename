@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 0.5.0 (28.12.2026)
+
+### Neu
+
+- Manuelle Suche, TVmaze und OMDb als Ersatz, gemerkte Serien
+
 ## 0.4.0 (28.12.2026)
 
 ### Neu
