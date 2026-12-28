@@ -5,6 +5,7 @@ import SwiftUI
 struct MainView: View {
     @Bindable var library: MediaLibrary
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("lastSeenVersion") private var lastSeenVersion: String?
     @AppStorage("setupShown") private var setupShown = false
     @State private var showsLocationHint = false
@@ -12,20 +13,28 @@ struct MainView: View {
     @State private var filter = PreviewFilter.all
 
     var body: some View {
-        VStack(spacing: 0) {
-            if let notice = library.notice { noticeBar(notice) }
+        Group {
             if library.items.isEmpty {
-                emptyView
+                StartView(library: library, isDropTarget: isDropTarget)
+                    .safeAreaInset(edge: .top) { bars }
+                    .transition(.opacity)
             } else {
-                filterBar
-                if let problem = library.problem { problemBar(problem) }
-                if let paused = library.paused { pausedBar(paused) }
-                PreviewTable(library: library, filter: filter)
-                Divider()
-                statusBar
+                PreviewList(library: library, filter: filter)
+                    .safeAreaInset(edge: .top) {
+                        VStack(spacing: 10) {
+                            FilterTiles(library: library, filter: $filter).padding(.horizontal, 14)
+                            bars
+                        }
+                        .padding(.vertical, 8)
+                    }
+                    .safeAreaInset(edge: .bottom) { statusBar }
+                    .background { FlowingBackground(strength: 0.1).ignoresSafeArea() }
+                    .transition(.opacity)
             }
         }
-        .frame(minWidth: 700, minHeight: 420)
+        .animation(reduceMotion ? nil : .smooth, value: library.items.isEmpty)
+        .animation(reduceMotion ? nil : .snappy, value: library.notice?.text)
+        .frame(minWidth: 820, minHeight: 520)
         .dropDestination(for: URL.self) { urls, _ in
             let files = urls.filter(\.isFileURL)
             guard !files.isEmpty else { return false }
@@ -34,7 +43,7 @@ struct MainView: View {
         } isTargeted: { isDropTarget = $0 }
         .overlay {
             if isDropTarget {
-                RoundedRectangle(cornerRadius: 10).stroke(.tint, lineWidth: 3).padding(4)
+                RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.gradient, lineWidth: 4).padding(6)
                     .allowsHitTesting(false)
             }
         }
@@ -71,109 +80,79 @@ struct MainView: View {
         }
     }
 
-    @ViewBuilder private var emptyView: some View {
-        if library.isWorking {
-            ProgressView("Ordner werden durchsucht …").frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            ContentUnavailableView {
-                Label("Filme und Serien hierher ziehen", systemImage: "film.stack")
-            } description: {
-                Text("Dateien oder ganze Ordner. Umbenannt wird erst, wenn du die Vorschau bestätigst.")
-                if !library.services.hasToken { Text("Für die Suche fehlt noch das kostenlose TMDB-Token.") }
-                if library.unreadableCount > 0 { Text(unreadableText) }
-            } actions: {
-                Button("Öffnen …") { library.showsImporter = true }
-                if !library.services.hasToken { Button("TMDB-Token eintragen …") { library.showsSetup = true } }
+    @ViewBuilder private var bars: some View {
+        VStack(spacing: 8) {
+            if let notice = library.notice {
+                InfoBar(notice.text, symbol: notice.isGood ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
+                        color: notice.isGood ? .green : .yellow, textIdentifier: "notice") {
+                    Button("Schließen", systemImage: "xmark") { library.dismissNotice() }.labelStyle(.iconOnly).buttonStyle(.borderless)
+                }
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+            if !library.items.isEmpty {
+                if let problem = library.problem {
+                    InfoBar(problem.germanMessage, symbol: "exclamationmark.triangle.fill", color: .yellow) {
+                        SettingsLink { Text("Einstellungen …") }
+                        Button("Erneut suchen") { library.retry() }.disabled(library.isWorking)
+                    }
+                }
+                if let paused = library.paused {
+                    InfoBar("\(paused.stop.text) \(paused.done) von \(paused.done + paused.steps.count) erledigt.",
+                            symbol: "pause.circle.fill", color: .yellow) {
+                        Button("Beenden") { library.discardPaused() }.help("Der Rest bleibt unverändert.")
+                        Button("Fortsetzen") { library.resume() }
+                    }
+                }
             }
         }
-    }
-
-    private var filterBar: some View {
-        Picker("Filter", selection: $filter) {
-            ForEach(PreviewFilter.allCases) { filter in
-                Text("\(filter.rawValue) (\(library.items.count(where: filter.includes)))").tag(filter)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .padding(8)
-    }
-
-    private func noticeBar(_ notice: MediaLibrary.Notice) -> some View {
-        HStack {
-            Label(notice.text, systemImage: notice.isGood ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                .accessibilityIdentifier("notice")
-            Spacer()
-            Button("Schließen", systemImage: "xmark") { library.dismissNotice() }.labelStyle(.iconOnly).buttonStyle(.borderless)
-        }
-        .padding(8)
-        .background((notice.isGood ? Color.green : .yellow).opacity(0.2))
-    }
-
-    private func pausedBar(_ paused: MediaLibrary.Paused) -> some View {
-        HStack {
-            Label("\(paused.stop.text) \(paused.done) von \(paused.done + paused.steps.count) erledigt.",
-                  systemImage: "pause.circle.fill")
-            Spacer()
-            Button("Beenden") { library.discardPaused() }.help("Der Rest bleibt unverändert.")
-            Button("Fortsetzen") { library.resume() }
-        }
-        .padding(8)
-        .background(.yellow.opacity(0.2))
-        .accessibilityElement(children: .contain)
-    }
-
-    private func problemBar(_ problem: ProviderError) -> some View {
-        HStack {
-            Label(problem.germanMessage, systemImage: "exclamationmark.triangle.fill")
-            Spacer()
-            SettingsLink { Text("Einstellungen …") }
-            Button("Erneut suchen") { library.retry() }.disabled(library.isWorking)
-        }
-        .padding(8)
-        .background(.yellow.opacity(0.2))
-        .accessibilityElement(children: .contain)
+        .padding(.horizontal, 14)
     }
 
     private var statusBar: some View {
-        HStack {
+        HStack(spacing: 14) {
             Text(library.items.count == 1 ? "1 Datei" : "\(library.items.count) Dateien")
+                .foregroundStyle(.secondary)
                 .accessibilityIdentifier("fileCount")
             if library.unreadableCount > 0 {
-                Label(unreadableText, systemImage: "exclamationmark.triangle")
+                Label(library.unreadableText, systemImage: "exclamationmark.triangle")
             }
             Toggle("Serienordner", isOn: Binding(get: { library.usesSeriesFolders }, set: { library.setSeriesFolders($0) }))
+                .toggleStyle(.switch)
+                .controlSize(.small)
                 .help("Legt Folgen in „Serienname/Season 1“ ab und benennt vorhandene Staffelordner um.")
                 .disabled(library.progress != nil || library.paused != nil)
             Spacer()
             if let progress = library.progress {
                 ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1))) {
-                    Text("\(progress.title): \(progress.done) von \(progress.total)").font(.caption)
+                    Text("\(progress.title): \(progress.done) von \(progress.total)").font(.caption).monospacedDigit()
                 }
-                .frame(width: 220)
-                Button("Anhalten") { library.stop() }
+                .frame(width: 240)
+                Button("Anhalten") { library.stop() }.buttonStyle(.glass)
             } else {
-                if library.isWorking { ProgressView().controlSize(.small) }
                 Button("Unsichere auswählen") { library.selectUncertain() }
+                    .buttonStyle(.glass)
                     .disabled(!library.items.contains { $0.status == .uncertain && $0.isSelectable && !$0.isSelected })
-                Button(renameTitle) { library.rename() }
-                    .keyboardShortcut(.return)
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!library.canRename)
-                    .accessibilityIdentifier("renameButton")
+                Button { library.rename() } label: {
+                    Text(renameTitle).contentTransition(.numericText()).padding(.horizontal, 6)
+                }
+                .keyboardShortcut(.return)
+                .buttonStyle(.glassProminent)
+                .disabled(!library.canRename)
+                .accessibilityIdentifier("renameButton")
             }
         }
-        .padding(8)
+        .controlSize(.large)
+        .padding(.leading, 18)
+        .padding(.trailing, 10)
+        .padding(.vertical, 10)
+        .glassEffect(.regular, in: .capsule)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 12)
+        .animation(reduceMotion ? nil : .snappy, value: library.progress == nil)
     }
 
     private var renameTitle: String {
         MediaLibrary.countText(files: library.selectedFiles.count, folders: library.plan.acceptedFolders.count) + " umbenennen"
-    }
-
-    private var unreadableText: String {
-        library.unreadableCount == 1
-            ? "1 Ordner oder Datei war nicht lesbar."
-            : "\(library.unreadableCount) Ordner oder Dateien waren nicht lesbar."
     }
 
     private func handleLaunch() {
@@ -197,5 +176,37 @@ struct MainView: View {
         guard !setupShown, !library.services.hasToken else { return }
         setupShown = true
         library.showsSetup = true
+    }
+}
+
+/// Hinweis über der Liste mit Symbol und Knöpfen.
+private struct InfoBar<Actions: View>: View {
+    let text: String
+    let symbol: String
+    let color: Color
+    let textIdentifier: String
+    let actions: Actions
+
+    init(_ text: String, symbol: String, color: Color, textIdentifier: String = "", @ViewBuilder actions: () -> Actions) {
+        self.text = text
+        self.symbol = symbol
+        self.color = color
+        self.textIdentifier = textIdentifier
+        self.actions = actions()
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.title3).foregroundStyle(color).accessibilityHidden(true)
+                .symbolEffect(.bounce, options: .nonRepeating, value: text)
+            Text(text).accessibilityIdentifier(textIdentifier)
+            Spacer()
+            actions
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .background(color.opacity(0.14), in: .rect(cornerRadius: Theme.cardRadius))
+        .glassEffect(.regular, in: .rect(cornerRadius: Theme.cardRadius))
+        .accessibilityElement(children: .contain)
     }
 }

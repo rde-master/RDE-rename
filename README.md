@@ -1,10 +1,12 @@
+<img src="docs/bilder/symbol.png" width="128" align="right" alt="Symbol der App">
+
 # RDE-rename
 
 Native Mac-App, die Film- und Seriendateien anhand kostenloser Online-Datenbanken erkennt und einheitlich umbenennt.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/bilder/vorschau-dunkel.png">
-  <img src="docs/bilder/vorschau-hell.png" alt="Hauptfenster mit alten und neuen Namen, jede Zeile mit Status wie „Sicher“ oder „Unsicher“">
+  <img src="docs/bilder/vorschau-hell.png" alt="Übersicht mit Kacheln je Status, darunter jede Datei mit Poster, altem und neuem Namen und Status wie „Sicher“ oder „Unsicher“">
 </picture>
 
 - **Filme:** `Dune (2021) [2160p, 6ch].mkv`, mit Auflösung und Tonkanälen aus der Datei

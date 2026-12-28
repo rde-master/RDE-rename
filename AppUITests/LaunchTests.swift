@@ -9,10 +9,12 @@ final class LaunchTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.windows["RDE-rename"].waitForExistence(timeout: 20))
 
+        attach(app.windows["RDE-rename"], "Start")
         app.menuBars.menuBarItems["RDE-rename"].click()
         app.menuItems["Über RDE-rename"].click()
         let version = app.staticTexts["versionText"]
         XCTAssertTrue(version.waitForExistence(timeout: 10))
+        attach(app.windows["Über RDE-rename"], "Ueber")
     }
 
     func testOrdnerWirdEingelesen() throws {

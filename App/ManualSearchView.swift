@@ -45,6 +45,7 @@ struct ManualSearchView: View {
         }
         .padding(16)
         .frame(width: 820, height: 580)
+        .background { FlowingBackground(strength: 0.08) }
         .onAppear(perform: prefill)
         .onChange(of: kind) {
             if !search.providers(for: kind).contains(provider) { provider = search.providers(for: kind).first ?? .tmdb }
@@ -93,6 +94,8 @@ struct ManualSearchView: View {
                 .buttonStyle(.link)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(.quaternary.opacity(0.35), in: .rect(cornerRadius: Theme.cardRadius))
         .overlay {
             if results.isEmpty && !isBusy && message == nil {
                 Text("Gib oben einen Titel, eine Nummer oder einen Link ein.").foregroundStyle(.secondary)
@@ -114,6 +117,8 @@ struct ManualSearchView: View {
                     set: { if $0 { chosenEpisodes.insert(episode.number) } else { chosenEpisodes.remove(episode.number) } }
                 ))
             }
+            .scrollContentBackground(.hidden)
+            .background(.quaternary.opacity(0.35), in: .rect(cornerRadius: Theme.cardRadius))
             if !isRange {
                 Text("Eine Doppelfolge muss aus aufeinanderfolgenden Nummern bestehen.").font(.caption).foregroundStyle(.red)
             }
@@ -128,9 +133,9 @@ struct ManualSearchView: View {
                        isOn: $appliesToSeries)
             }
             Spacer()
-            Button("Abbrechen", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Abbrechen", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.glass)
             Button("Übernehmen") { Task { await apply() } }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.glassProminent)
                 .disabled(!canApply)
                 .accessibilityIdentifier("manualApply")
         }
@@ -258,13 +263,7 @@ private struct ResultRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            AsyncImage(url: result.summary.posterURL) { image in
-                image.resizable().scaledToFit()
-            } placeholder: {
-                Image(systemName: result.kind == .movie ? "film" : "tv").foregroundStyle(.tertiary)
-            }
-            .frame(width: 46, height: 69)
-            .accessibilityHidden(true)
+            PosterView(url: result.summary.posterURL, title: result.summary.title, isMovie: result.kind == .movie, width: 50)
             VStack(alignment: .leading, spacing: 2) {
                 Text(result.summary.year.map { "\(result.summary.title) (\($0))" } ?? result.summary.title).font(.headline)
                 if result.summary.originalTitle != result.summary.title, !result.summary.originalTitle.isEmpty {

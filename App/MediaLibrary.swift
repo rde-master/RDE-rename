@@ -265,6 +265,27 @@ final class MediaLibrary {
         return nil
     }
 
+    // MARK: Übersicht
+
+    /// Anzahl je Filter, in einem Durchgang gezählt.
+    var counts: [PreviewFilter: Int] {
+        var counts: [PreviewFilter: Int] = [:]
+        for item in items {
+            for filter in PreviewFilter.allCases where filter.includes(item) { counts[filter, default: 0] += 1 }
+        }
+        return counts
+    }
+
+    /// Anteil der fertig gesuchten Dateien, solange noch eingelesen wird.
+    var readShare: Double? {
+        guard isWorking, !items.isEmpty else { return nil }
+        return Double(items.count { $0.state != .reading && $0.state != .searching }) / Double(items.count)
+    }
+
+    var unreadableText: String {
+        unreadableCount == 1 ? "1 Ordner oder Datei war nicht lesbar." : "\(unreadableCount) Ordner oder Dateien waren nicht lesbar."
+    }
+
     // MARK: Planen
 
     var selectedFiles: [MediaItem] { items.filter(\.isSelected) }

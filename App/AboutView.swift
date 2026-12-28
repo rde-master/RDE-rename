@@ -7,15 +7,15 @@ struct AboutView: View {
         VStack(spacing: 12) {
             Image(nsImage: NSApplication.shared.applicationIconImage)
                 .resizable()
-                .frame(width: 96, height: 96)
+                .frame(width: 128, height: 128)
                 .accessibilityHidden(true)
-            Text("RDE-rename").font(.title.bold())
+            Text("RDE-rename").font(.system(.title, design: .rounded).bold())
             Text(AppInfo.versionText)
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
                 .accessibilityIdentifier("versionText")
             Text("Benennt Film- und Seriendateien einheitlich um.")
-            Button("Versionsverlauf") { openWindow(id: WindowID.changelog) }
+            Button("Versionsverlauf") { openWindow(id: WindowID.changelog) }.buttonStyle(.glass)
             Divider()
             Link(destination: URL(string: "https://www.themoviedb.org")!) {
                 Image("TMDB").resizable().scaledToFit().frame(height: 14).accessibilityLabel("TMDB")
@@ -36,11 +36,13 @@ struct AboutView: View {
                      destination: URL(string: "https://sparkle-project.org")!)
                 Link("This product uses MediaInfo library, Copyright (c) 2002-2025 MediaArea.net SARL.",
                      destination: URL(string: "https://mediaarea.net/en/MediaInfo")!)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .font(.callout)
         }
         .multilineTextAlignment(.center)
         .padding(24)
         .frame(width: 360)
+        .background { FlowingBackground(strength: 0.2).ignoresSafeArea() }
     }
 }

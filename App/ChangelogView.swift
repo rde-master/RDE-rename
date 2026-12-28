@@ -12,7 +12,7 @@ struct ChangelogView: View {
                 List(releases) { release in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text("Version \(release.version)").font(.headline)
+                            Text("Version \(release.version)").font(.system(.title3, design: .rounded).bold())
                             Spacer()
                             if let date = release.date {
                                 Text(date).foregroundStyle(.secondary)
@@ -30,6 +30,8 @@ struct ChangelogView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background { FlowingBackground(strength: 0.1).ignoresSafeArea() }
         .frame(minWidth: 400, minHeight: 300)
         .accessibilityIdentifier("changelogView")
     }
