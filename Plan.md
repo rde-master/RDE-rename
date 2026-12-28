@@ -427,10 +427,10 @@ Beide liegen nur auf dem Mac des Nutzers, nicht auf GitHub:
 
 ### Phase 1: Grundgerüst, Build und Update-Weg
 
-- [ ] Repo, Lizenz, README, `CLAUDE.md` und Projektstruktur anlegen
-- [ ] Leere App mit Hauptfenster und „Über“ mit Versionsnummer
-- [ ] `ci.yml` und `scripts/release.sh` einrichten
-- [ ] Sparkle einbauen und Versionsverlauf anzeigen
+- [x] Repo, Lizenz, README, `CLAUDE.md` und Projektstruktur anlegen
+- [x] Leere App mit Hauptfenster und „Über“ mit Versionsnummer
+- [x] `ci.yml` und `scripts/release.sh` einrichten
+- [x] Sparkle einbauen und Versionsverlauf anzeigen
 
 **Abnahme:** Version A aus dem GitHub-Release ist installiert und aktualisiert sich per Klick auf Version B. Der Versionsverlauf zeigt beide.
 

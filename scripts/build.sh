@@ -2,6 +2,7 @@
 # Baut die App als Release. Aufruf: scripts/build.sh <Version> <Buildnummer>
 set -euo pipefail
 cd "$(dirname "$0")/.."
+export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 version="${1:?Version fehlt}"
 build="${2:?Buildnummer fehlt}"
 
