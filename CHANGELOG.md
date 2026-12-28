@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 0.2.0 (28.12.2026)
+
+### Neu
+
+- Dateien und Ordner einlesen, Filme und Serien erkennen
+
 ## 0.1.0 (28.12.2026)
 
 ### Neu
