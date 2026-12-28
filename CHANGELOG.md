@@ -1,5 +1,11 @@
 # Versionsverlauf
 
+## 0.7.0 (28.12.2026)
+
+### Neu
+
+- Neues Aussehen mit eigenem Symbol, Postern und Animationen
+
 ## 0.6.0 (28.12.2026)
 
 ### Neu
