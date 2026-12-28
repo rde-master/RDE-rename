@@ -30,7 +30,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: RenameKit
-        product: Changelog
+        products: [Changelog, RenameKit]
       - package: UpdateKit
     settings:
       base:

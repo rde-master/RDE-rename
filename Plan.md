@@ -427,18 +427,18 @@ Beide liegen nur auf dem Mac des Nutzers, nicht auf GitHub:
 
 ### Phase 1: Grundgerüst, Build und Update-Weg
 
-- [ ] Repo, Lizenz, README, `CLAUDE.md` und Projektstruktur anlegen
-- [ ] Leere App mit Hauptfenster und „Über“ mit Versionsnummer
-- [ ] `ci.yml` und `scripts/release.sh` einrichten
-- [ ] Sparkle einbauen und Versionsverlauf anzeigen
+- [x] Repo, Lizenz, README, `CLAUDE.md` und Projektstruktur anlegen
+- [x] Leere App mit Hauptfenster und „Über“ mit Versionsnummer
+- [x] `ci.yml` und `scripts/release.sh` einrichten
+- [x] Sparkle einbauen und Versionsverlauf anzeigen
 
 **Abnahme:** Version A aus dem GitHub-Release ist installiert und aktualisiert sich per Klick auf Version B. Der Versionsverlauf zeigt beide.
 
 ### Phase 2: Dateien einlesen und analysieren
 
-- [ ] Ziehen, Öffnen und Ordner durchsuchen
-- [ ] Parser für Filme und Serien
-- [ ] MediaInfo einbinden, Auflösung und Tonkanäle bestimmen
+- [x] Ziehen, Öffnen und Ordner durchsuchen
+- [x] Parser für Filme und Serien
+- [x] MediaInfo einbinden, Auflösung und Tonkanäle bestimmen
 
 **Abnahme:** Alle Pflicht-Testfälle aus Abschnitt 5 sind grün. Testvideos in MKV und MP4 mit mehreren Tonspuren liefern die richtigen Werte.
 
